@@ -1,0 +1,10 @@
+rootfs / rootfs rw 0 0
+/dev/md0 / ext4 rw,noatime,journal_checksum,data=ordered 0 0
+sysfs /sys sysfs rw,nosuid,nodev,noexec,relatime 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
+devtmpfs /dev devtmpfs rw,nosuid,size=2005016k,nr_inodes=501254,mode=755 0 0
+tmpfs /dev/shm tmpfs rw,nosuid,nodev 0 0
+tmpfs /tmp tmpfs rw,nosuid,nodev,noexec 0 0
+/dev/mapper/cachedev_0 /volume3 btrfs rw,nodev,relatime,ssd,synoacl,space_cache=v2,auto_reclaim_space,metadata_ratio=50,block_group_cache_tree,syno_allocator 0 0
+/dev/mapper/cachedev_1 /volume1 btrfs rw,nodev,relatime,ssd,synoacl,nospace_cache,auto_reclaim_space,metadata_ratio=50,syno_allocator 0 0
+/dev/loop0 /volume1/@accountdb/@accountcache ext4 rw,noatime,journal_checksum,data=ordered 0 0

@@ -58,9 +58,23 @@ func (c *linuxCollector) hostname() string {
 	return h
 }
 
+// osNameVersion devuelve el nombre y la versión del sistema: los de DSM en un
+// Synology y los de /etc/os-release en el resto.
+func (c *linuxCollector) osNameVersion() (name, version string, err error) {
+	if d, ok := c.dsm(); ok {
+		return dsmOSName, d.Version, nil
+	}
+	osRelease, err := c.read("etc/os-release")
+	if err != nil {
+		return "", "", err
+	}
+	name, version = parseOSRelease(osRelease)
+	return name, version, nil
+}
+
 func (c *linuxCollector) Identify(ctx context.Context) protocol.EnrollRequest {
-	osRelease, _ := c.read("etc/os-release")
-	name, version := parseOSRelease(osRelease)
+	name, version, _ := c.osNameVersion()
+	manufacturer, model, serial := c.machine()
 	return protocol.EnrollRequest{
 		HardwareID:   chooseHardwareID(c.dmi("product_uuid"), c.readString("etc/machine-id")),
 		Hostname:     c.hostname(),
@@ -68,9 +82,9 @@ func (c *linuxCollector) Identify(ctx context.Context) protocol.EnrollRequest {
 		OSName:       name,
 		OSVersion:    version,
 		Arch:         runtime.GOARCH,
-		Serial:       c.dmi("product_serial"),
-		Manufacturer: c.dmi("sys_vendor"),
-		Model:        c.dmi("product_name"),
+		Serial:       serial,
+		Manufacturer: manufacturer,
+		Model:        model,
 	}
 }
 
@@ -106,11 +120,10 @@ func (c *linuxCollector) Collect(ctx context.Context) protocol.Inventory {
 }
 
 func (c *linuxCollector) system(ctx context.Context) (protocol.System, error) {
-	osRelease, err := c.read("etc/os-release")
+	name, version, err := c.osNameVersion()
 	if err != nil {
 		return protocol.System{}, err
 	}
-	name, version := parseOSRelease(osRelease)
 	s := protocol.System{
 		Hostname:  c.hostname(),
 		OSName:    name,
@@ -156,8 +169,9 @@ func (c *linuxCollector) hardware() (protocol.Hardware, error) {
 	}
 	model, cores, threads := parseCPUInfo(cpuinfo)
 	// Los datos DMI pueden faltar (placas ARM, algunos contenedores): se dejan vacíos.
+	manufacturer, hwModel, serial := c.machine()
 	return protocol.Hardware{
-		Manufacturer: c.dmi("sys_vendor"), Model: c.dmi("product_name"), Serial: c.dmi("product_serial"),
+		Manufacturer: manufacturer, Model: hwModel, Serial: serial,
 		BIOSVendor: c.dmi("bios_vendor"), BIOSVersion: c.dmi("bios_version"), BIOSDate: c.dmi("bios_date"),
 		CPUModel: model, CPUCores: cores, CPUThreads: threads, MemoryBytes: parseMemTotal(meminfo),
 		Chassis: chassisFromDMI(c.dmi("chassis_type")),
