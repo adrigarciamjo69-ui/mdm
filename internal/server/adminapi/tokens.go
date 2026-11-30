@@ -145,3 +145,45 @@ func (a *api) revokeToken(w http.ResponseWriter, r *http.Request) {
 	a.d.Audit.Log(r.Context(), audit.Entry{Actor: &admin, Action: audit.TokenRevoked, TargetType: "token", TargetID: id.String(), IP: a.ip(r)})
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// deleteToken elimina un token ya revocado; uno activo hay que revocarlo antes.
+func (a *api) deleteToken(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	d, err := a.d.Store.DeleteRevokedToken(r.Context(), id)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		notFound(w, "Este token ya no existe.")
+		return
+	case errors.Is(err, store.ErrTokenNotRevoked):
+		conflict(w, "Solo se pueden eliminar tokens revocados. Revoca este primero.")
+		return
+	case err != nil:
+		a.serverError(w, r, err)
+		return
+	}
+	a.auditTokensDeleted(r, audit.TokenDeleted, "token", []store.DeletedToken{d})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// purgeRevokedTokens elimina de una vez todos los tokens revocados.
+func (a *api) purgeRevokedTokens(w http.ResponseWriter, r *http.Request) {
+	ds, err := a.d.Store.PurgeRevokedTokens(r.Context())
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	a.auditTokensDeleted(r, audit.TokenDeleted, "token", ds)
+	httpx.WriteJSON(w, http.StatusOK, map[string]int{"deleted": len(ds)})
+}
+
+// auditTokensDeleted deja una entrada de auditoría por cada token eliminado.
+func (a *api) auditTokensDeleted(r *http.Request, action, targetType string, ds []store.DeletedToken) {
+	admin := adminFrom(r.Context())
+	for _, d := range ds {
+		a.d.Audit.Log(r.Context(), audit.Entry{Actor: &admin, Action: action, TargetType: targetType,
+			TargetID: d.ID.String(), Details: map[string]any{"name": d.Name}, IP: a.ip(r)})
+	}
+}

@@ -237,6 +237,16 @@ func (a *testAPI) findAudit(action string) *store.AuditEntry {
 	return nil
 }
 
+func (a *testAPI) countAudit(action string) int {
+	n := 0
+	for _, e := range a.auditEntries() {
+		if e.Action == action {
+			n++
+		}
+	}
+	return n
+}
+
 func newBox(t *testing.T) *secrets.Box {
 	t.Helper()
 	k := make([]byte, 32)

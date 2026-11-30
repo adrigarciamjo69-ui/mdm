@@ -27,6 +27,8 @@ function setup() {
     "GET /groups": { body: [{ id: "g2", name: "Ventas", description: "", device_count: 0 }] },
     "GET /enrollment-tokens": () => ({ body: list }),
     "POST /enrollment-tokens": () => { const { token: _t, install: _i, ...row } = created; list = [row, ...list]; return { status: 201, body: created }; },
+    "DELETE /enrollment-tokens/t4": () => { list = list.filter((t) => t.id !== "t4"); return { status: 204 }; },
+    "POST /enrollment-tokens/purge-revoked": () => { const n = list.filter((t) => t.state === "revoked").length; list = list.filter((t) => t.state !== "revoked"); return { body: { deleted: n } }; },
     "POST /enrollment-tokens/t1/revoke": () => { list = list.map((t) => (t.id === "t1" ? { ...t, state: "revoked" } : t)); return { status: 204 }; },
   });
 }
@@ -122,6 +124,44 @@ describe("Inscripción", () => {
     expect(dialog).toHaveTextContent("Los equipos ya inscritos no se ven afectados");
     await user.click(within(dialog).getByRole("button", { name: "Revocar" }));
     await waitFor(() => expect(within(screen.getByText("Despliegue GPO").closest("tr")!).getByText("Revocado")).toBeInTheDocument());
+  });
+});
+
+describe("Inscripción: eliminar tokens revocados", () => {
+  it("solo los revocados ofrecen «Eliminar»", async () => {
+    setup();
+    renderApp("/inscripcion");
+    await screen.findByText("Viejo");
+    const buttons = screen.getAllByRole("button", { name: "Eliminar" });
+    expect(buttons).toHaveLength(1);
+    expect(within(screen.getByText("Viejo").closest("tr")!).getByRole("button", { name: "Eliminar" })).toBeInTheDocument();
+  });
+
+  it("eliminar uno pide confirmación y lo quita de la lista", async () => {
+    const calls = setup();
+    renderApp("/inscripcion");
+    const user = userEvent.setup();
+    const row = (await screen.findByText("Viejo")).closest("tr")!;
+    await user.click(within(row).getByRole("button", { name: "Eliminar" }));
+    const dialog = screen.getByRole("dialog", { name: "Eliminar el token «Viejo»" });
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    await user.click(within(dialog).getByRole("button", { name: "Eliminar" }));
+    await waitFor(() => expect(screen.queryByText("Viejo")).not.toBeInTheDocument());
+    expect(calls.some((c) => c.method === "DELETE" && c.path === "/enrollment-tokens/t4")).toBe(true);
+  });
+
+  it("«Eliminar todos los revocados» muestra cuántos son y los borra de una vez", async () => {
+    const calls = setup();
+    renderApp("/inscripcion");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Eliminar todos los revocados (1)" }));
+    const dialog = screen.getByRole("dialog", { name: "Eliminar todos los tokens revocados" });
+    expect(dialog).toHaveTextContent("1 token");
+    await user.click(within(dialog).getByRole("button", { name: "Eliminar 1 token" }));
+    await waitFor(() => expect(screen.queryByText("Viejo")).not.toBeInTheDocument());
+    expect(calls.some((c) => c.method === "POST" && c.path === "/enrollment-tokens/purge-revoked")).toBe(true);
+    expect(screen.queryByRole("button", { name: /Eliminar todos los revocados/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Despliegue GPO")).toBeInTheDocument();
   });
 });
 

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../api/client";
 import type { CreatedToken, EnrollmentToken, Group, TokenState } from "../api/types";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { tokensCount } from "../lib/plural";
 import CopyField from "../components/CopyField";
 import EmptyState from "../components/EmptyState";
 import { formatDate, formatNumber, relativeFuture } from "../lib/format";
@@ -41,12 +42,27 @@ function AgentEnrollment() {
   const tokens = useQuery({ queryKey: ["tokens"], queryFn: () => api<EnrollmentToken[]>("GET", "/enrollment-tokens") });
   const [created, setCreated] = useState<CreatedToken | null>(null);
   const [revoking, setRevoking] = useState<EnrollmentToken | null>(null);
+  const [deleting, setDeleting] = useState<EnrollmentToken | null>(null);
+  const [purging, setPurging] = useState(false);
+  const revokedCount = tokens.data?.filter((t) => t.state === "revoked").length ?? 0;
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["tokens"] });
 
   async function revoke(t: EnrollmentToken) {
     await api("POST", `/enrollment-tokens/${t.id}/revoke`);
     setRevoking(null);
+    await refresh();
+  }
+
+  async function remove(t: EnrollmentToken) {
+    await api("DELETE", `/enrollment-tokens/${t.id}`);
+    setDeleting(null);
+    await refresh();
+  }
+
+  async function purge() {
+    await api("POST", "/enrollment-tokens/purge-revoked");
+    setPurging(false);
     await refresh();
   }
 
@@ -76,6 +92,11 @@ function AgentEnrollment() {
 
       <section className="section">
         <h2>Tokens</h2>
+        {revokedCount > 0 && (
+          <div className="toolbar">
+            <button className="btn btn-small btn-danger-outline" onClick={() => setPurging(true)}>Eliminar todos los revocados ({revokedCount})</button>
+          </div>
+        )}
         {tokens.error ? (
           <p className="form-error" role="alert">{tokens.error instanceof ApiError ? tokens.error.message : "No se han podido cargar los tokens."}</p>
         ) : !tokens.data ? (
@@ -105,6 +126,7 @@ function AgentEnrollment() {
                     <td className="nowrap">{formatDate(t.created_at)}</td>
                     <td className="num">
                       {t.state === "active" && <button className="btn btn-small" onClick={() => setRevoking(t)}>Revocar</button>}
+                      {t.state === "revoked" && <button className="btn btn-small" onClick={() => setDeleting(t)}>Eliminar</button>}
                     </td>
                   </tr>
                 ))}
@@ -122,6 +144,26 @@ function AgentEnrollment() {
           danger
           onConfirm={() => revoke(revoking)}
           onCancel={() => setRevoking(null)}
+        />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title={`Eliminar el token «${deleting.name}»`}
+          body="Desaparecerá de la lista. Los equipos ya inscritos no se ven afectados."
+          confirmLabel="Eliminar"
+          danger
+          onConfirm={() => remove(deleting)}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
+      {purging && (
+        <ConfirmDialog
+          title="Eliminar todos los tokens revocados"
+          body={`Se eliminarán ${tokensCount(revokedCount)} revocados de la lista. Los activos, caducados y agotados no se tocan.`}
+          confirmLabel={`Eliminar ${tokensCount(revokedCount)}`}
+          danger
+          onConfirm={purge}
+          onCancel={() => setPurging(false)}
         />
       )}
     </>

@@ -22,6 +22,7 @@ const (
 	PasswordReset   = "password.reset"
 	TokenCreated    = "token.created"
 	TokenRevoked    = "token.revoked"
+	TokenDeleted    = "token.deleted"
 	DeviceEnrolled  = "device.enrolled"
 	DeviceReenroll  = "device.reenrolled"
 	DeviceUpdated   = "device.updated"
@@ -65,6 +66,7 @@ const (
 	AndroidUnlinked       = "android.unlinked"
 	AndroidTokenCreated   = "android.token_created"
 	AndroidTokenRevoked   = "android.token_revoked"
+	AndroidTokenDeleted   = "android.token_deleted"
 	EmailConfigured       = "email.configured"
 	ChannelCreated        = "channel.created"
 	ChannelUpdated        = "channel.updated"
@@ -117,13 +119,13 @@ const (
 
 // Actions lista todas las acciones, para validar filtros y poblar la consola.
 var Actions = []string{LoginOK, LoginFailed, Logout, TOTPEnrolled, AdminCreated, AdminUpdated, PasswordChanged, PasswordReset,
-	TokenCreated, TokenRevoked, DeviceEnrolled, DeviceReenroll, DeviceUpdated, DeviceRevoked,
+	TokenCreated, TokenRevoked, TokenDeleted, DeviceEnrolled, DeviceReenroll, DeviceUpdated, DeviceRevoked,
 	DeviceDeleted, GroupCreated, GroupUpdated, GroupDeleted, DevicesExport, SettingsUpdated,
 	PolicyCreated, PolicyUpdated, PolicyDeleted, PolicyAssigned, BatchCreated, CommandCancel, DeviceRetired,
 	ScriptCreated, ScriptUpdated, ScriptArchived, RecoveryKeyViewed, AgentUpdated, AgentPinned, FileUploaded, AppCreated, AppUpdated, AppArchived,
 	DeploymentCreated, DeploymentUpdated, DeploymentDeleted, DeploymentRetried,
 	PatchPolicyCreated, PatchPolicyUpdated, PatchPolicyDeleted, UpdateApproved, UpdateDeclined, UpdateReset,
-	AndroidConfigured, AndroidLinked, AndroidUnlinked, AndroidTokenCreated, AndroidTokenRevoked,
+	AndroidConfigured, AndroidLinked, AndroidUnlinked, AndroidTokenCreated, AndroidTokenRevoked, AndroidTokenDeleted,
 	EmailConfigured, ChannelCreated, ChannelUpdated, ChannelDeleted,
 	AlertRuleCreated, AlertRuleUpdated, AlertRuleDeleted, AlertAcknowledged, AlertResolved,
 	ReportExported, ReportScheduleCreated, ReportScheduleUpdated, ReportScheduleDeleted,

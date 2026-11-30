@@ -10,6 +10,7 @@ const LABELS: Record<string, string> = {
   "password.reset": "Restableció la contraseña de una cuenta",
   "token.created": "Creó un token de inscripción",
   "token.revoked": "Revocó un token de inscripción",
+  "token.deleted": "Eliminó un token de inscripción",
   "device.enrolled": "Se inscribió un dispositivo",
   "device.reenrolled": "Se reinscribió un dispositivo",
   "device.updated": "Modificó un dispositivo",

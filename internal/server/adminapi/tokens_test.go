@@ -153,3 +153,65 @@ func TestAudit_TokenAndGroupActions(t *testing.T) {
 		}
 	}
 }
+
+func TestTokens_DeleteOnlyRevoked(t *testing.T) {
+	a := newTestAPI(t)
+	op := a.loginAs(auth.RoleOperator)
+	tok := decode[tokenResp](t, op.do("POST", "/enrollment-tokens", map[string]any{"name": "Oficina"}))
+
+	wantError(t, op.do("DELETE", "/enrollment-tokens/"+tok.ID, nil), 409, "conflict") // activo: primero hay que revocarlo
+	if len(decode[[]tokenResp](t, op.do("GET", "/enrollment-tokens", nil))) != 1 {
+		t.Fatal("un token activo no se puede eliminar")
+	}
+
+	wantStatus(t, op.do("POST", "/enrollment-tokens/"+tok.ID+"/revoke", nil), 204)
+	wantStatus(t, op.do("DELETE", "/enrollment-tokens/"+tok.ID, nil), 204)
+	if n := len(decode[[]tokenResp](t, op.do("GET", "/enrollment-tokens", nil))); n != 0 {
+		t.Fatalf("tras eliminar quedan %d tokens", n)
+	}
+	e := a.findAudit("token.deleted")
+	if e == nil || !strings.Contains(string(e.Details), "Oficina") {
+		t.Fatalf("la eliminación queda auditada con el nombre: %+v", e)
+	}
+	wantError(t, op.do("DELETE", "/enrollment-tokens/"+tok.ID, nil), 404, "not_found")
+}
+
+func TestTokens_PurgeRevoked(t *testing.T) {
+	a := newTestAPI(t)
+	op := a.loginAs(auth.RoleOperator)
+	var ids []string
+	for _, n := range []string{"A", "B", "C"} {
+		ids = append(ids, decode[tokenResp](t, op.do("POST", "/enrollment-tokens", map[string]any{"name": n})).ID)
+	}
+	wantStatus(t, op.do("POST", "/enrollment-tokens/"+ids[0]+"/revoke", nil), 204)
+	wantStatus(t, op.do("POST", "/enrollment-tokens/"+ids[1]+"/revoke", nil), 204)
+
+	resp := op.do("POST", "/enrollment-tokens/purge-revoked", nil)
+	wantStatus(t, resp, 200)
+	if got := decode[struct {
+		Deleted int `json:"deleted"`
+	}](t, resp); got.Deleted != 2 {
+		t.Fatalf("eliminados: %+v", got)
+	}
+	list := decode[[]tokenResp](t, op.do("GET", "/enrollment-tokens", nil))
+	if len(list) != 1 || list[0].Name != "C" {
+		t.Fatalf("debe quedar solo el activo: %+v", list)
+	}
+	if n := a.countAudit("token.deleted"); n != 2 {
+		t.Fatalf("una entrada de auditoría por token: %d", n)
+	}
+	got := decode[struct {
+		Deleted int `json:"deleted"`
+	}](t, op.do("POST", "/enrollment-tokens/purge-revoked", nil))
+	if got.Deleted != 0 {
+		t.Fatalf("sin revocados no se borra nada: %+v", got)
+	}
+}
+
+func TestTokens_DeleteForbiddenForReadonly(t *testing.T) {
+	a := newTestAPI(t)
+	ro := a.loginAs(auth.RoleReadonly)
+	id := "00000000-0000-4000-8000-000000000000"
+	wantError(t, ro.do("DELETE", "/enrollment-tokens/"+id, nil), 403, "forbidden")
+	wantError(t, ro.do("POST", "/enrollment-tokens/purge-revoked", nil), 403, "forbidden")
+}

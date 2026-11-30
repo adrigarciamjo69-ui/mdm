@@ -70,7 +70,7 @@ describe("Auditoría", () => {
 describe("auditLabel", () => {
   it("traduce cada acción conocida y deja tal cual las desconocidas", () => {
     for (const a of ["login.ok", "login.failed", "logout", "totp.enrolled", "admin.created", "admin.updated", "token.created",
-      "token.revoked", "device.enrolled", "device.reenrolled", "device.updated", "device.revoked", "device.deleted",
+      "token.revoked", "token.deleted", "device.enrolled", "device.reenrolled", "device.updated", "device.revoked", "device.deleted",
       "group.created", "group.updated", "group.deleted", "devices.exported"]) {
       expect(auditLabel(a)).not.toBe(a);
     }

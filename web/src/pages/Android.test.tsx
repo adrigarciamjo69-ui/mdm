@@ -67,6 +67,49 @@ describe("Inscripción de móviles", () => {
   });
 });
 
+describe("Inscripción de móviles: eliminar revocados", () => {
+  const row = (id: string, name: string, revoked: string | null) => ({ id, name, qr_code: "{}", group_id: null, group_name: "", one_time: false,
+    expires_at: "2099-01-01T00:00:00Z", revoked_at: revoked, created_at: "2026-11-18T10:00:00Z" });
+
+  function setup() {
+    let list = [row("a1", "Activo", null), row("r1", "Revocado viejo", "2026-11-19T10:00:00Z"), row("r2", "Otro revocado", "2026-11-20T10:00:00Z")];
+    return mockApi({
+      "GET /auth/me": { body: me("operator") }, "GET /groups": { body: [] }, "GET /tokens": { body: [] },
+      "GET /android/enrollment-tokens": () => ({ body: list }),
+      "GET /integrations/android": { status: 403, body: { error: { code: "forbidden", message: "x" } } },
+      "DELETE /android/enrollment-tokens/r1": () => { list = list.filter((t) => t.id !== "r1"); return { status: 204 }; },
+      "POST /android/enrollment-tokens/purge-revoked": () => { list = list.filter((t) => !t.revoked_at); return { body: { deleted: 2 } }; },
+    });
+  }
+
+  it("solo los revocados ofrecen «Eliminar» y se borra uno tras confirmar", async () => {
+    const calls = setup();
+    renderApp("/inscripcion?plataforma=android");
+    const user = userEvent.setup();
+    await screen.findByText("Revocado viejo");
+    expect(screen.getAllByRole("button", { name: "Eliminar" })).toHaveLength(2);
+    expect(within(screen.getByText("Activo").closest("tr")!).queryByRole("button", { name: "Eliminar" })).not.toBeInTheDocument();
+    await user.click(within(screen.getByText("Revocado viejo").closest("tr")!).getByRole("button", { name: "Eliminar" }));
+    const dialog = screen.getByRole("dialog", { name: "Eliminar el token «Revocado viejo»" });
+    await user.click(within(dialog).getByRole("button", { name: "Eliminar" }));
+    await waitFor(() => expect(screen.queryByText("Revocado viejo")).not.toBeInTheDocument());
+    expect(calls.some((c) => c.method === "DELETE" && c.path === "/android/enrollment-tokens/r1")).toBe(true);
+  });
+
+  it("«Eliminar todos los revocados» borra todos y deja el activo", async () => {
+    const calls = setup();
+    renderApp("/inscripcion?plataforma=android");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Eliminar todos los revocados (2)" }));
+    const dialog = screen.getByRole("dialog", { name: "Eliminar todos los tokens revocados" });
+    expect(dialog).toHaveTextContent("2 tokens");
+    await user.click(within(dialog).getByRole("button", { name: "Eliminar 2 tokens" }));
+    await waitFor(() => expect(screen.queryByText("Otro revocado")).not.toBeInTheDocument());
+    expect(calls.some((c) => c.method === "POST" && c.path === "/android/enrollment-tokens/purge-revoked")).toBe(true);
+    expect(screen.getByText("Activo")).toBeInTheDocument();
+  });
+});
+
 describe("Ficha de un móvil", () => {
   const phone = { ...detail(), platform: "android", os_name: "Android", os_version: "14", hostname: "Samsung SM-A556B (1234)",
     inventory: { ...detail().inventory, mobile: { state: "ACTIVE", imei: "350000000000001", phone_number: "+34600000000", carrier: "Movistar",

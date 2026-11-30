@@ -4,7 +4,9 @@ import QRCode from "qrcode";
 import { api, ApiError } from "../api/client";
 import type { Group } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import ConfirmDialog from "../components/ConfirmDialog";
 import { formatDateTime } from "../lib/format";
+import { tokensCount } from "../lib/plural";
 
 interface AndroidToken {
   id: string; name: string; qr_code: string; group_id: string | null; group_name: string;
@@ -40,6 +42,9 @@ export default function AndroidEnrollment() {
   const [oneTime, setOneTime] = useState(false);
   const [shown, setShown] = useState<AndroidToken | null>(null);
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState<AndroidToken | null>(null);
+  const [purging, setPurging] = useState(false);
+  const revokedCount = tokens.data?.filter((t) => t.revoked_at).length ?? 0;
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -58,6 +63,19 @@ export default function AndroidEnrollment() {
     await api("POST", `/android/enrollment-tokens/${t.id}/revoke`);
     if (shown?.id === t.id) setShown(null);
     void queryClient.invalidateQueries({ queryKey: ["android-tokens"] });
+  }
+
+  async function remove(t: AndroidToken) {
+    await api("DELETE", `/android/enrollment-tokens/${t.id}`);
+    if (shown?.id === t.id) setShown(null);
+    setDeleting(null);
+    await queryClient.invalidateQueries({ queryKey: ["android-tokens"] });
+  }
+
+  async function purge() {
+    await api("POST", "/android/enrollment-tokens/purge-revoked");
+    setPurging(false);
+    await queryClient.invalidateQueries({ queryKey: ["android-tokens"] });
   }
 
   const now = Date.now();
@@ -85,6 +103,11 @@ export default function AndroidEnrollment() {
       {shown && <QR token={shown} />}
       <section className="section">
         <h2>Tokens de móviles</h2>
+        {revokedCount > 0 && can("operator") && (
+          <div className="toolbar">
+            <button className="btn btn-small btn-danger-outline" onClick={() => setPurging(true)}>Eliminar todos los revocados ({revokedCount})</button>
+          </div>
+        )}
         {!tokens.data ? <p className="muted">Cargando…</p> : tokens.data.length === 0 ? <p className="muted">Ninguno.</p> : (
           <div className="table-wrap">
             <table>
@@ -100,6 +123,7 @@ export default function AndroidEnrollment() {
                       <td className="num nowrap">
                         {active && <button className="btn btn-small" onClick={() => setShown(t)}>Ver QR</button>}{" "}
                         {active && can("operator") && <button className="btn btn-small" onClick={() => void revoke(t)}>Revocar</button>}
+                        {t.revoked_at && can("operator") && <button className="btn btn-small" onClick={() => setDeleting(t)}>Eliminar</button>}
                       </td>
                     </tr>
                   );
@@ -109,6 +133,26 @@ export default function AndroidEnrollment() {
           </div>
         )}
       </section>
+      {deleting && (
+        <ConfirmDialog
+          title={`Eliminar el token «${deleting.name}»`}
+          body="Desaparecerá de la lista. Los móviles ya inscritos no se ven afectados."
+          confirmLabel="Eliminar"
+          danger
+          onConfirm={() => remove(deleting)}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
+      {purging && (
+        <ConfirmDialog
+          title="Eliminar todos los tokens revocados"
+          body={`Se eliminarán ${tokensCount(revokedCount)} revocados de la lista. Los activos y caducados no se tocan.`}
+          confirmLabel={`Eliminar ${tokensCount(revokedCount)}`}
+          danger
+          onConfirm={purge}
+          onCancel={() => setPurging(false)}
+        />
+      )}
     </>
   );
 }

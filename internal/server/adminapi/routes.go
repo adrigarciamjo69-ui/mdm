@@ -35,6 +35,8 @@ func (a *api) routes(r chi.Router) {
 	r.With(operate).Get("/enrollment-tokens", a.listTokens)
 	r.With(operate).Post("/enrollment-tokens", a.createToken)
 	r.With(operate).Post("/enrollment-tokens/{id}/revoke", a.revokeToken)
+	r.With(operate).Delete("/enrollment-tokens/{id}", a.deleteToken)
+	r.With(operate).Post("/enrollment-tokens/purge-revoked", a.purgeRevokedTokens)
 
 	r.With(admin).Get("/admins", a.listAdmins)
 	r.With(admin).Post("/admins", a.createAdmin)
@@ -113,6 +115,8 @@ func (a *api) routes(r chi.Router) {
 	r.With(read).Get("/android/enrollment-tokens", a.listAndroidTokens)
 	r.With(operate).Post("/android/enrollment-tokens", a.createAndroidToken)
 	r.With(operate).Post("/android/enrollment-tokens/{id}/revoke", a.revokeAndroidToken)
+	r.With(operate).Delete("/android/enrollment-tokens/{id}", a.deleteAndroidToken)
+	r.With(operate).Post("/android/enrollment-tokens/purge-revoked", a.purgeRevokedAndroidTokens)
 
 	r.With(admin).Get("/integrations/email", a.getEmailConfig)
 	r.With(admin).Put("/integrations/email", a.putEmailConfig)

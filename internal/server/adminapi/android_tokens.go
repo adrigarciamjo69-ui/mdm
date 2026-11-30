@@ -129,3 +129,35 @@ func (a *api) revokeAndroidToken(w http.ResponseWriter, r *http.Request) {
 	a.d.Audit.Log(r.Context(), audit.Entry{Actor: &admin, Action: audit.AndroidTokenRevoked, TargetType: "android_token", TargetID: id.String(), IP: a.ip(r)})
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// deleteAndroidToken elimina un token ya revocado (que ya no existe en Google).
+func (a *api) deleteAndroidToken(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	d, err := a.d.Store.DeleteRevokedAndroidToken(r.Context(), id)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		notFound(w, "Este token ya no existe.")
+		return
+	case errors.Is(err, store.ErrTokenNotRevoked):
+		conflict(w, "Solo se pueden eliminar tokens revocados. Revoca este primero.")
+		return
+	case err != nil:
+		a.serverError(w, r, err)
+		return
+	}
+	a.auditTokensDeleted(r, audit.AndroidTokenDeleted, "android_token", []store.DeletedToken{d})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) purgeRevokedAndroidTokens(w http.ResponseWriter, r *http.Request) {
+	ds, err := a.d.Store.PurgeRevokedAndroidTokens(r.Context())
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	a.auditTokensDeleted(r, audit.AndroidTokenDeleted, "android_token", ds)
+	httpx.WriteJSON(w, http.StatusOK, map[string]int{"deleted": len(ds)})
+}

@@ -118,3 +118,49 @@ func TestAndroidUnlink_RevokesPhones(t *testing.T) {
 		t.Fatal("desvincular revoca los móviles (Google los restablece) y solo los móviles")
 	}
 }
+
+func TestAndroidTokens_DeleteOnlyRevoked(t *testing.T) {
+	a := newTestAPI(t)
+	a.linkedAndroid(t)
+	op := a.loginAs(auth.RoleOperator)
+	mk := func(name string) string {
+		return decode[struct {
+			ID string `json:"id"`
+		}](t, op.do("POST", "/android/enrollment-tokens", map[string]any{"name": name, "duration_days": 7})).ID
+	}
+	id := mk("Furgonetas")
+	wantError(t, op.do("DELETE", "/android/enrollment-tokens/"+id, nil), 409, "conflict")
+	wantStatus(t, op.do("POST", "/android/enrollment-tokens/"+id+"/revoke", nil), 204)
+	wantStatus(t, op.do("DELETE", "/android/enrollment-tokens/"+id, nil), 204)
+	if n := len(decode[[]map[string]any](t, op.do("GET", "/android/enrollment-tokens", nil))); n != 0 {
+		t.Fatalf("quedan %d", n)
+	}
+	e := a.findAudit("android.token_deleted")
+	if e == nil || !strings.Contains(string(e.Details), "Furgonetas") {
+		t.Fatalf("auditoría: %+v", e)
+	}
+	wantError(t, op.do("DELETE", "/android/enrollment-tokens/"+id, nil), 404, "not_found")
+}
+
+func TestAndroidTokens_PurgeRevoked(t *testing.T) {
+	a := newTestAPI(t)
+	a.linkedAndroid(t)
+	op := a.loginAs(auth.RoleOperator)
+	var ids []string
+	for _, n := range []string{"A", "B"} {
+		ids = append(ids, decode[struct {
+			ID string `json:"id"`
+		}](t, op.do("POST", "/android/enrollment-tokens", map[string]any{"name": n, "duration_days": 7})).ID)
+	}
+	wantStatus(t, op.do("POST", "/android/enrollment-tokens/"+ids[0]+"/revoke", nil), 204)
+	got := decode[struct {
+		Deleted int `json:"deleted"`
+	}](t, op.do("POST", "/android/enrollment-tokens/purge-revoked", nil))
+	if got.Deleted != 1 || a.countAudit("android.token_deleted") != 1 {
+		t.Fatalf("%+v", got)
+	}
+	if n := len(decode[[]map[string]any](t, op.do("GET", "/android/enrollment-tokens", nil))); n != 1 {
+		t.Fatalf("debe quedar el activo: %d", n)
+	}
+	wantError(t, a.loginAs(auth.RoleReadonly).do("POST", "/android/enrollment-tokens/purge-revoked", nil), 403, "forbidden")
+}
