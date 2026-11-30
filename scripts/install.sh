@@ -47,7 +47,36 @@ esac
 command -v sha256sum >/dev/null 2>&1 || die "no se encuentra sha256sum, necesario para verificar la descarga"
 
 NAME="mdm-agent-linux-$ARCH"
-TMP="$(mktemp -d)"
+
+# can_exec <carpeta>: verdadero si se puede ejecutar un programa guardado en ella.
+can_exec() {
+    printf '#!/bin/sh\nexit 0\n' > "$1/.mdm-exec-test" 2>/dev/null || return 1
+    chmod 0755 "$1/.mdm-exec-test" 2>/dev/null || { rm -f "$1/.mdm-exec-test"; return 1; }
+    if "$1/.mdm-exec-test" >/dev/null 2>&1; then
+        rm -f "$1/.mdm-exec-test"
+        return 0
+    fi
+    rm -f "$1/.mdm-exec-test"
+    return 1
+}
+
+# pick_tmp: crea y escribe en la salida una carpeta temporal desde la que se
+# puede ejecutar el agente. Algunos sistemas (Synology DSM) montan /tmp con
+# noexec, así que si la habitual no sirve se prueban otras.
+pick_tmp() {
+    for base in "${TMPDIR:-/tmp}" /var/tmp /root /usr/local/tmp; do
+        [ -d "$base" ] || continue
+        d="$(mktemp -d "$base/mdm-install.XXXXXX" 2>/dev/null)" || continue
+        if can_exec "$d"; then
+            echo "$d"
+            return 0
+        fi
+        rm -rf "$d"
+    done
+    return 1
+}
+
+TMP="$(pick_tmp)" || die "no hay ninguna carpeta temporal desde la que se pueda ejecutar el agente (¿/tmp está montado con noexec?). Define TMPDIR con una carpeta que lo permita."
 trap 'rm -rf "$TMP"' EXIT
 
 # download <url> <destino>

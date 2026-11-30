@@ -2,7 +2,7 @@
 
 El agente es un único ejecutable que se instala en cada equipo como servicio. Inscribe el equipo con un token, se conecta al servidor cada minuto y envía el inventario cuando cambia. Solo abre conexiones salientes por HTTPS (puerto 443) y no ejecuta nada que le ordene el servidor.
 
-Funciona en Windows 10, Windows 11 y Windows Server 2016 o posterior, y en Linux con systemd (Debian, Ubuntu, RHEL, Rocky, Alma y derivados), en procesadores amd64 y arm64.
+Funciona en Windows 10, Windows 11 y Windows Server 2016 o posterior, y en Linux con systemd (Debian, Ubuntu, RHEL, Rocky, Alma y derivados), en procesadores amd64 y arm64. También en servidores Synology con DSM 7, con las limitaciones que se explican más abajo.
 
 ## Instalación
 
@@ -23,6 +23,22 @@ powershell -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm https
 El instalador descarga el agente del propio servidor, comprueba su suma SHA-256 y lo inscribe. Si la suma no coincide no instala nada. El equipo aparece en la consola en uno o dos minutos.
 
 Si el servidor usa un certificado de una autoridad interna, el equipo tiene que confiar en ella. En Linux, instala la autoridad en el sistema (`/usr/local/share/ca-certificates/` y `update-ca-certificates`) y pasa además `--cacert /ruta/autoridad.crt` al instalador. En Windows, la autoridad debe estar en el almacén de «Entidades de certificación raíz de confianza» del equipo, que es lo habitual si se distribuye por directiva de grupo.
+
+### Synology DSM
+
+Los NAS Synology con DSM 7 (que usa systemd) se instalan con el mismo comando de Linux, por SSH:
+
+1. Activa SSH en *Panel de control › Terminal y SNMP*.
+2. Conéctate con un usuario administrador, ejecuta `sudo -i` y pega el comando de instalación de la consola.
+
+DSM monta `/tmp` sin permiso de ejecución. El instalador lo detecta y usa otra carpeta temporal (`/var/tmp`, `/root`…); si ninguna sirve, indica que definas `TMPDIR` con una carpeta que lo permita.
+
+En un Synology el inventario muestra «Synology DSM» y su versión (por ejemplo `7.1.1-42962 Update 10`), el modelo y el número de serie de Synology, los volúmenes de datos (`/volume1`, `/volume2`…) y los paquetes instalados desde el Centro de paquetes. Limitaciones:
+
+- El cifrado y el cortafuegos aparecen como desconocidos.
+- No gestiona los parches: DSM se actualiza con su propio gestor, y la consola mostrará que el equipo no usa apt ni dnf.
+- DSM 6 y anteriores no usan systemd y no están soportados. Tampoco los modelos con procesador ARM de 32 bits.
+- Tras una actualización mayor de DSM, comprueba con `mdm-agent status` que el servicio sigue activo.
 
 ### Despliegue masivo
 
