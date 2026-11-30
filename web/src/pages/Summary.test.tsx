@@ -58,3 +58,18 @@ describe("Resumen: software y parches", () => {
     expect(within(list).getByRole("link", { name: /2 Con algún despliegue fallido/ })).toHaveAttribute("href", "/despliegues");
   });
 });
+
+describe("Resumen: medidor de cumplimiento", () => {
+  it("muestra el medidor con el porcentaje cuando el servidor envía el cumplimiento", async () => {
+    mockApi({ "GET /auth/me": { body: me() }, "GET /summary": { body: summary({ compliance: { compliant: 387, noncompliant: 19, unknown: 6 } }) } });
+    renderApp("/");
+    expect(await screen.findByRole("img", { name: "Cumplimiento: 93,9 % de 412 equipos" })).toBeInTheDocument();
+  });
+
+  it("sin datos de cumplimiento no dibuja el medidor y el resto del resumen sigue ahí", async () => {
+    mockApi({ "GET /auth/me": { body: me() }, "GET /summary": { body: summary() } });
+    renderApp("/");
+    expect(await screen.findByText("412")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /^Cumplimiento:/ })).toBeNull();
+  });
+});

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import ComplianceRing from "../components/ComplianceRing";
 import TrendChart from "../components/TrendChart";
 import { api, ApiError } from "../api/client";
 import type { Status, Summary as SummaryData } from "../api/types";
@@ -41,8 +42,8 @@ function AlertsSection() {
         ))}
       </ul>
       {top.data && top.data.items.length > 0 && (
-        <ul className="plain-list small" style={{ marginTop: "0.75rem" }}>
-          {top.data.items.map((a) => <li key={a.id}><Link to={`/alertas/${a.id}`}>{a.title}</Link></li>)}
+        <ul className="alert-list">
+          {top.data.items.map((a) => <li key={a.id} data-sev={a.severity}><Link to={`/alertas/${a.id}`}>{a.title}</Link></li>)}
         </ul>
       )}
     </section>
@@ -147,8 +148,8 @@ function SummaryBody({ s, order }: { s: SummaryData; order: SectionKey[] }) {
   const maxOS = Math.max(1, ...s.os_versions.map((o) => o.count));
   const sections: Record<SectionKey, JSX.Element> = {
     status: (
-      <>
-      <section className="fleet-bar" aria-labelledby="fleet-title">
+      <div className={s.compliance ? "summary-hero has-ring" : "summary-hero"}>
+      <section className="fleet-bar card" aria-labelledby="fleet-title">
         <h2 id="fleet-title" className="visually-hidden">Estado del parque</h2>
         <p className="fleet-total">
           <strong>{formatNumber(s.total)}</strong>
@@ -174,8 +175,14 @@ function SummaryBody({ s, order }: { s: SummaryData; order: SectionKey[] }) {
           ))}
         </ul>
       </section>
-
-      </>
+      {s.compliance && (
+        <section className="card ring-card" aria-label="Cumplimiento del parque">
+          <p className="eyebrow">Cumplimiento del parque</p>
+          <ComplianceRing total={s.compliance.compliant + s.compliance.noncompliant + s.compliance.unknown}
+            compliant={s.compliance.compliant} noncompliant={s.compliance.noncompliant} unknown={s.compliance.unknown} />
+        </section>
+      )}
+      </div>
     ),
     alerts: <AlertsSection />,
     review: (
