@@ -234,12 +234,29 @@ input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; flex: 
 
 /* ---------- Inicio de sesión ---------- */
 
-.login { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
-.login-panel {
-  width: min(100%, 24rem); padding: 2rem;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+.login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); }
+.login-hero {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; padding: 2.75rem;
+  background: radial-gradient(700px 500px at 20% 95%, var(--glow), transparent 70%), var(--surface); border-right: 1px solid var(--line);
 }
-.login-brand { font-weight: 750; letter-spacing: 0.04em; margin-bottom: 1.5rem; color: var(--steel); }
+.login-hero > :not(.net-backdrop) { position: relative; }
+.net-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--accent); }
+.login-title { font: 700 clamp(2rem, 4.2vw, 3.2rem)/1.05 var(--display); max-width: 13ch; }
+.login-title em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.login-term {
+  max-width: 27rem; padding: 0.9rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--paper) 75%, transparent); backdrop-filter: blur(4px);
+  font: 400 0.8rem/1.8 var(--mono); color: var(--steel);
+}
+.t-prompt { color: var(--accent); }
+.t-ok { color: var(--ok); }
+.t-dim { opacity: 0.75; }
+.login-panel { align-self: center; justify-self: center; width: min(100% - 3rem, 24rem); padding: 2rem 0; }
+@media (max-width: 900px) {
+  .login { grid-template-columns: minmax(0, 1fr); }
+  .login-hero { min-height: 16rem; padding: 1.75rem; border-right: 0; border-bottom: 1px solid var(--line); }
+  .login-term { display: none; }
+}
 .login h1 { margin-bottom: 1.25rem; }
 .login form > p { margin-bottom: 1rem; }
 .qr { display: block; margin: 0 auto 1rem; background: #fff; padding: 6px; border-radius: var(--radius); }

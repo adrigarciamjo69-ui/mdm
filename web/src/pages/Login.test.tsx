@@ -15,6 +15,14 @@ async function fillCredentials() {
 }
 
 describe("Login", () => {
+  it("muestra el titular de bienvenida y un fondo decorativo oculto a lectores de pantalla", async () => {
+    mockApi({ "GET /auth/me": apiError(401, "unauthorized", "x") });
+    const { container } = renderApp("/login");
+    expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument();
+    expect(screen.getByText(/Todo tu parque/)).toBeInTheDocument();
+    expect(container.querySelector("canvas[aria-hidden='true']")).not.toBeNull();
+  });
+
   it("pide correo y contraseña y, con next=totp, pasa al paso del código", async () => {
     const calls = mockApi({ "GET /auth/me": apiError(401, "unauthorized", "x"), "POST /auth/login": { body: { next: "totp" } } });
     renderApp("/login");

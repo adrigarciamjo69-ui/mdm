@@ -4,6 +4,8 @@ import QRCode from "qrcode";
 import { api, ApiError } from "../api/client";
 import type { Me } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import Icon from "../components/Icon";
+import NetBackdrop from "../components/NetBackdrop";
 
 type Step = "credentials" | "totp" | "totp_setup";
 
@@ -78,8 +80,21 @@ export default function Login() {
 
   return (
     <main className="login">
+      <section className="login-hero">
+        <NetBackdrop />
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true"><Icon name="layers" size={16} /></span>
+          <span className="brand-name">MDM</span>
+        </div>
+        <p className="login-title">Todo tu parque, <em>bajo control</em>.</p>
+        <div className="login-term" aria-hidden="true">
+          <div><span className="t-prompt">$</span> mdm status</div>
+          <div><span className="t-ok">✓</span> agentes inscritos y en línea</div>
+          <div><span className="t-ok">✓</span> políticas y parches al día</div>
+          <div><span className="t-prompt">$</span> <span className="t-dim">esperando sesión…</span></div>
+        </div>
+      </section>
       <div className="login-panel">
-        <p className="login-brand">MDM</p>
         {step === "credentials" ? (
           <form onSubmit={submitCredentials} noValidate>
             <h1>Iniciar sesión</h1>
