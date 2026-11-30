@@ -156,17 +156,17 @@ a:hover { text-decoration-thickness: 2px; }
 .whoami-role { color: var(--steel); font-size: var(--step--1); margin-bottom: 0.5rem; }
 
 .main-col { min-width: 0; display: flex; flex-direction: column; }
-.topbar { display: flex; align-items: center; padding: 0.7rem 2.5rem; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.topbar { display: flex; align-items: center; padding: 0.7rem clamp(1.25rem, 3vw, 3rem); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 70%, transparent); }
 .searchbar {
   display: flex; align-items: center; gap: 0.6rem; width: min(100%, 28rem); padding: 0.45rem 0.8rem;
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--steel); text-decoration: none;
 }
 .searchbar:hover { border-color: var(--accent); color: var(--ink); }
 
-.content { padding: 2rem 2.5rem 4rem; max-width: 82rem; min-width: 0; }
+.content { padding: 2rem clamp(1.25rem, 3vw, 3rem) 4rem; min-width: 0; }
 
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
-.page-head p { margin-top: 0.35rem; }
+.page-head p { margin-top: 0.35rem; max-width: 70ch; }
 .page-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
 .section { margin-top: 2.25rem; }

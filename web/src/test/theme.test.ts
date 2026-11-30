@@ -49,6 +49,15 @@ describe.each([["claro", light], ["oscuro", dark]] as const)("tema %s", (_name, 
   });
 });
 
+describe("composición", () => {
+  it("el contenido principal no se queda en una columna estrecha en pantallas anchas", () => {
+    const rule = css.match(/^\.content\s*\{([^}]*)\}/m)?.[1] ?? "";
+    const cap = rule.match(/max-width:\s*([\d.]+)rem/);
+    expect(rule).not.toBe("");
+    expect(cap === null || parseFloat(cap[1]) >= 110).toBe(true);
+  });
+});
+
 describe("recursos", () => {
   it("no pide nada a internet", () => {
     expect(css).not.toMatch(/url\(\s*["']?https?:/);
