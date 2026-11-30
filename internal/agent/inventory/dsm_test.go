@@ -189,3 +189,21 @@ func TestDSM_SinPaquetes(t *testing.T) {
 		t.Errorf("sin /var/packages: lista vacía y sin error, no %v / %v", sw, err)
 	}
 }
+
+func TestDSM_SinSyno_SerialCaeAlDMI(t *testing.T) {
+	c := dsmCollector()
+	c.root = t.TempDir()
+	for rel, content := range map[string]string{
+		"etc.defaults/VERSION":            "productversion=\"7.2\"\nbuildnumber=\"64570\"\n",
+		"sys/class/dmi/id/product_serial": "DMI-SERIE-1\n",
+		"sys/class/dmi/id/sys_vendor":     "Fabricante DMI\n",
+	} {
+		if err := mkdirAndWrite(c.root+"/"+rel, content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m, _, serial := c.machine()
+	if serial != "DMI-SERIE-1" || m != "Synology" {
+		t.Errorf("sin syno_serial se usa el DMI y el fabricante sigue siendo Synology: %q %q", m, serial)
+	}
+}
