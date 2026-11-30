@@ -39,6 +39,8 @@ export default function DataTable<T>({ columns, rows, rowKey, sort, order, onSor
                       {c.hideLabel ? <span className="visually-hidden">{c.label}</span> : c.label}
                       <span aria-hidden="true">{active ? (order === "desc" ? "▾" : "▴") : ""}</span>
                     </button>
+                  ) : c.hideLabel ? (
+                    <span className="visually-hidden">{c.label}</span>
                   ) : (
                     c.label
                   )}

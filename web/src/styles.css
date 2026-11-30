@@ -139,7 +139,7 @@ a:hover { text-decoration-thickness: 2px; }
 .nav-group-title { font: 500 0.6875rem/1.2 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--steel); padding: 0 0.75rem; margin-bottom: 0.3rem; }
 .sidebar nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .sidebar nav a {
-  display: flex; align-items: center; gap: 0.65rem; padding: 0.42rem 0.75rem; border-radius: var(--radius);
+  display: flex; align-items: center; gap: 0.65rem; padding: 0.3rem 0.75rem; border-radius: var(--radius);
   color: var(--ink); text-decoration: none;
 }
 .sidebar nav a .icon { color: var(--steel); flex: none; }
@@ -248,6 +248,9 @@ input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; flex: 
   background: color-mix(in srgb, var(--paper) 75%, transparent); backdrop-filter: blur(4px);
   font: 400 0.8rem/1.8 var(--mono); color: var(--steel);
 }
+@media (forced-colors: active) {
+  .login-title em { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; }
+}
 .t-prompt { color: var(--accent); }
 .t-ok { color: var(--ok); }
 .t-dim { opacity: 0.75; }
@@ -330,7 +333,7 @@ table.loading tbody { opacity: 0.5; }
 .summary-hero { display: grid; gap: 1.25rem; margin-top: 0.5rem; }
 .summary-hero.has-ring { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: stretch; }
 @media (max-width: 900px) { .summary-hero.has-ring { grid-template-columns: minmax(0, 1fr); } }
-.fleet-bar { margin-top: 0; }
+.fleet-bar { margin-top: 0; display: flex; flex-direction: column; justify-content: center; }
 .ring-card { display: grid; align-content: start; justify-items: center; gap: 0.5rem; }
 .ring-card > .eyebrow { justify-self: stretch; }
 .ring { position: relative; width: 11rem; height: 11rem; }
@@ -366,7 +369,7 @@ table.loading tbody { opacity: 0.5; }
 .issues li { border-bottom: 1px solid var(--line); }
 .issues li:last-child { border-bottom: 0; }
 .issues a, .issues .issue-clear {
-  display: grid; grid-template-columns: 2.5rem 1fr; gap: 0.25rem 0.75rem; align-items: baseline;
+  display: grid; grid-template-columns: 3.25rem 1fr; gap: 0.25rem 0.75rem; align-items: baseline;
   padding: 0.85rem 1rem; color: var(--ink); text-decoration: none;
 }
 .issues a:hover { background: var(--sunken); }
@@ -554,7 +557,7 @@ fieldset.params legend { font-weight: 600; font-size: var(--step--1); margin-bot
 .trend { margin: 0; }
 .trend svg { width: 100%; height: auto; display: block; }
 .trend-grid { stroke: var(--line); stroke-width: 1; }
-.trend-label { fill: var(--steel); font-size: 10px; }
+.trend-label { fill: var(--steel); font-size: 15px; font-family: var(--mono); }
 .trend-legend { display: flex; gap: 1rem; list-style: none; padding: 0; margin: 0.25rem 0 0; }
 .trend-legend span { display: inline-block; width: 0.75rem; height: 0.2rem; margin-right: 0.35rem; vertical-align: middle; }
 .trend-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem; margin-top: 0.75rem; }

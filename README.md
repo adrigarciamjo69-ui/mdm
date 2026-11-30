@@ -17,7 +17,7 @@ Queda fuera, por decisión del diseño: los iPhone y los móviles personales (pe
 
 ## Piezas
 
-El **servidor** (`cmd/mdm-server`) es un único binario de Go que sirve la API de los agentes, la API de la consola y la propia consola, sobre PostgreSQL. El **agente** (`cmd/mdm-agent`) es un binario de Go para Windows y Linux que se instala como servicio y solo abre conexiones salientes por HTTPS. La **consola** (`web/`) es una aplicación React que se compila y se incrusta en el servidor.
+El **servidor** (`cmd/mdm-server`) es un único binario de Go que sirve la API de los agentes, la API de la consola y la propia consola, sobre PostgreSQL. El **agente** (`cmd/mdm-agent`) es un binario de Go para Windows y Linux que se instala como servicio y solo abre conexiones salientes por HTTPS. La **consola** (`web/`) es una aplicación React que se compila y se incrusta en el servidor. Tiene tema claro y oscuro según el sistema, y sus fuentes van incluidas en el paquete (no pide nada a internet). `node web/scripts/screens.mjs` genera capturas de verificación visual.
 
 ## Empezar
 
