@@ -1,34 +1,45 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { roleLabel } from "../lib/format";
+import Icon, { type IconName } from "./Icon";
 import PasswordDialog from "./PasswordDialog";
 import type { Role } from "../api/types";
 
-const links: { to: string; label: string; min: Role; end?: boolean }[] = [
-  { to: "/", label: "Resumen", min: "readonly", end: true },
-  { to: "/alertas", label: "Alertas", min: "readonly" },
-  { to: "/inventario", label: "Inventario", min: "readonly" },
-  { to: "/usuarios", label: "Usuarios", min: "readonly" },
-  { to: "/licencias", label: "Licencias", min: "readonly" },
-  { to: "/actas", label: "Doc. Entrega", min: "readonly" },
-  { to: "/grupos", label: "Grupos", min: "readonly" },
-  { to: "/politicas", label: "Políticas", min: "readonly" },
-  { to: "/software", label: "Software", min: "readonly" },
-  { to: "/despliegues", label: "Despliegues", min: "readonly" },
-  { to: "/parches", label: "Parches", min: "readonly" },
-  { to: "/scripts", label: "Scripts", min: "readonly" },
-  { to: "/actividad", label: "Actividad", min: "readonly" },
-  { to: "/automatizaciones", label: "Automatizaciones", min: "readonly" },
-  { to: "/informes", label: "Informes", min: "readonly" },
-  { to: "/inscripcion", label: "Inscripción", min: "operator" },
-  { to: "/administradores", label: "Administradores", min: "admin" },
-  { to: "/auditoria", label: "Auditoría", min: "admin" },
-  { to: "/integraciones/avisos", label: "Avisos", min: "admin" },
-  { to: "/integraciones/android", label: "Android", min: "admin" },
-  { to: "/ajustes", label: "Ajustes", min: "admin" },
+export interface NavItem { to: string; label: string; icon: IconName; min: Role; end?: boolean }
+
+export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+  { title: "Vigilancia", items: [
+    { to: "/", label: "Resumen", icon: "grid", min: "readonly", end: true },
+    { to: "/alertas", label: "Alertas", icon: "bell", min: "readonly" },
+    { to: "/actividad", label: "Actividad", icon: "act", min: "readonly" },
+  ] },
+  { title: "Parque", items: [
+    { to: "/inventario", label: "Inventario", icon: "pc", min: "readonly" },
+    { to: "/usuarios", label: "Usuarios", icon: "users", min: "readonly" },
+    { to: "/licencias", label: "Licencias", icon: "key", min: "readonly" },
+    { to: "/actas", label: "Doc. Entrega", icon: "file", min: "readonly" },
+  ] },
+  { title: "Control", items: [
+    { to: "/grupos", label: "Grupos", icon: "layers", min: "readonly" },
+    { to: "/politicas", label: "Políticas", icon: "shield", min: "readonly" },
+    { to: "/software", label: "Software", icon: "box", min: "readonly" },
+    { to: "/despliegues", label: "Despliegues", icon: "send", min: "readonly" },
+    { to: "/parches", label: "Parches", icon: "wrench", min: "readonly" },
+    { to: "/scripts", label: "Scripts", icon: "term", min: "readonly" },
+    { to: "/automatizaciones", label: "Automatizaciones", icon: "zap", min: "readonly" },
+    { to: "/informes", label: "Informes", icon: "chart", min: "readonly" },
+  ] },
+  { title: "Administración", items: [
+    { to: "/inscripcion", label: "Inscripción", icon: "qr", min: "operator" },
+    { to: "/administradores", label: "Administradores", icon: "adm", min: "admin" },
+    { to: "/auditoria", label: "Auditoría", icon: "clip", min: "admin" },
+    { to: "/integraciones/avisos", label: "Avisos", icon: "mega", min: "admin" },
+    { to: "/integraciones/android", label: "Android", icon: "and", min: "admin" },
+    { to: "/ajustes", label: "Ajustes", icon: "set", min: "admin" },
+  ] },
 ];
 
 /** Alertas sin resolver, para el contador del menú. */
@@ -45,18 +56,31 @@ export default function Layout() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand">MDM</div>
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true"><Icon name="layers" size={16} /></span>
+          <span className="brand-name">MDM</span>
+        </div>
         <nav aria-label="Principal">
-          <ul>
-            {links.filter((l) => can(l.min)).map((l) => (
-              <li key={l.to}>
-                <NavLink to={l.to} end={l.end}>
-                  {l.label}
-                  {l.to === "/alertas" && openAlerts > 0 && <> <span className="nav-badge">{openAlerts}</span><span className="visually-hidden"> sin resolver</span></>}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+          {NAV_GROUPS.map((g) => {
+            const items = g.items.filter((l) => can(l.min));
+            if (items.length === 0) return null;
+            return (
+              <div className="nav-group" key={g.title}>
+                <h2 className="nav-group-title">{g.title}</h2>
+                <ul>
+                  {items.map((l) => (
+                    <li key={l.to}>
+                      <NavLink to={l.to} end={l.end}>
+                        <Icon name={l.icon} />
+                        <span>{l.label}</span>
+                        {l.to === "/alertas" && openAlerts > 0 && <> <span className="nav-badge">{openAlerts}</span><span className="visually-hidden"> sin resolver</span></>}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
         {me && (
           <div className="whoami">
@@ -67,6 +91,10 @@ export default function Layout() {
           </div>
         )}
       </aside>
+      <div className="main-col">
+      <div className="topbar">
+        <Link className="searchbar" to="/inventario"><Icon name="search" size={16} /><span>Buscar equipo, persona o nº de serie</span></Link>
+      </div>
       <main className="content" id="contenido">
         {notice && (
           <p className="form-ok" role="status">
@@ -75,6 +103,7 @@ export default function Layout() {
         )}
         <Outlet />
       </main>
+      </div>
       {changing && (
         <PasswordDialog onDone={(msg) => { setChanging(false); setNotice(msg); }} onCancel={() => setChanging(false)} />
       )}

@@ -116,15 +116,11 @@ a:hover { text-decoration-thickness: 2px; }
 
 /* ---------- Estructura ---------- */
 
-.shell {
-  display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh;
-  /* El fondo de la barra lateral llega al final aunque la página sea más larga que la ventana. */
-  background: linear-gradient(to right, var(--surface) calc(var(--sidebar) - 1px), var(--line) 0 var(--sidebar), transparent 0);
-}
+.shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; }
 
 .sidebar {
   position: sticky; top: 0; height: 100vh; height: 100dvh;
-  display: flex; flex-direction: column; gap: 1.5rem;
+  display: flex; flex-direction: column; gap: 1.25rem;
   padding: 1.25rem 0.75rem;
   /* Con muchas secciones el menú es más alto que la ventana: se desplaza
      dentro de la barra, que lleva su propio fondo para no cortarse. */
@@ -132,19 +128,40 @@ a:hover { text-decoration-thickness: 2px; }
   background: var(--surface); border-right: 1px solid var(--line);
 }
 
-.brand { font-weight: 750; font-size: var(--step-1); letter-spacing: 0.04em; padding: 0 0.75rem; }
+.brand { display: flex; align-items: center; gap: 0.65rem; padding: 0 0.5rem; }
+.brand-mark {
+  display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 9px; flex: none;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-ink);
+}
+.brand-name { font: 700 1.25rem/1 var(--display); letter-spacing: 0.16em; }
 
+.nav-group + .nav-group { margin-top: 0.9rem; }
+.nav-group-title { font: 500 0.6875rem/1.2 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--steel); padding: 0 0.75rem; margin-bottom: 0.3rem; }
 .sidebar nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .sidebar nav a {
-  display: block; padding: 0.45rem 0.75rem; border-radius: var(--radius);
+  display: flex; align-items: center; gap: 0.65rem; padding: 0.42rem 0.75rem; border-radius: var(--radius);
   color: var(--ink); text-decoration: none;
 }
+.sidebar nav a .icon { color: var(--steel); flex: none; }
 .sidebar nav a:hover { background: var(--sunken); }
-.sidebar nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sidebar nav a.active {
+  background: linear-gradient(90deg, var(--accent-soft), transparent); box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--ink); font-weight: 600;
+}
+.sidebar nav a.active .icon { color: var(--accent); }
+.sidebar .nav-badge { margin-left: auto; }
 
 .whoami { margin-top: auto; display: grid; gap: 0.15rem; padding: 0.75rem; border-top: 1px solid var(--line); }
 .whoami-email { font-weight: 600; overflow-wrap: anywhere; }
 .whoami-role { color: var(--steel); font-size: var(--step--1); margin-bottom: 0.5rem; }
+
+.main-col { min-width: 0; display: flex; flex-direction: column; }
+.topbar { display: flex; align-items: center; padding: 0.7rem 2.5rem; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.searchbar {
+  display: flex; align-items: center; gap: 0.6rem; width: min(100%, 28rem); padding: 0.45rem 0.8rem;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--steel); text-decoration: none;
+}
+.searchbar:hover { border-color: var(--accent); color: var(--ink); }
 
 .content { padding: 2rem 2.5rem 4rem; max-width: 82rem; min-width: 0; }
 
@@ -156,14 +173,17 @@ a:hover { text-decoration-thickness: 2px; }
 .section > h2 { margin-bottom: 0.75rem; }
 
 @media (max-width: 760px) {
-  .shell { grid-template-columns: minmax(0, 1fr); background: none; }
-  .sidebar { background: var(--surface); }
+  .shell { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.5rem; border-right: 0; border-bottom: 1px solid var(--line); }
-  .sidebar nav { order: 3; width: 100%; min-width: 0; overflow-x: auto; }
+  .sidebar nav { order: 3; width: 100%; min-width: 0; overflow-x: auto; display: flex; gap: 0.25rem; }
+  .nav-group { display: flex; }
+  .nav-group + .nav-group { margin-top: 0; }
+  .nav-group-title { display: none; }
   .sidebar nav ul { display: flex; }
   .sidebar nav a { white-space: nowrap; }
   .whoami { margin: 0 0 0 auto; border: 0; padding: 0; grid-auto-flow: column; align-items: center; gap: 0.75rem; }
   .whoami-email, .whoami-role { display: none; }
+  .topbar { padding: 0.6rem 1rem; }
   .content { padding: 1.25rem 1rem 3rem; }
 }
 
