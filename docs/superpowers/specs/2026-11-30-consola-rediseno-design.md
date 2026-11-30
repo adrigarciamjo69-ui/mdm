@@ -1,6 +1,6 @@
 # Rediseño visual de la consola (web/)
 
-Fecha: 2026-11-30. Estado: pendiente de aprobación.
+Fecha: 2026-11-30. Estado: aprobado por Adri (2026-11-30), con tema claro y oscuro.
 
 ## Intención
 
@@ -8,7 +8,7 @@ La consola funciona pero parece una plantilla estándar. Se quiere que quien la 
 
 ## Objetivos
 
-- Identidad "centro de operaciones": tema oscuro protagonista, tipografía monoespaciada en datos (nombres de equipo, series, contadores, fechas), acentos de color en estados.
+- Identidad "centro de operaciones": tema oscuro protagonista y tema claro con la misma identidad (mismo acento menta/magenta, superficies claras con tinta verde petróleo), tipografía monoespaciada en datos (nombres de equipo, series, contadores, fechas), acentos de color en estados.
 - Paleta elegida: **C** (menta `#2de2c8` + magenta `#ff5ca8` sobre verde petróleo oscuro). Tokens de la maqueta publicada.
 - Primera impresión rehecha a fondo: menú lateral, Login y Resumen.
 - El resto de páginas (~50) heredan el nuevo sistema por las clases existentes, y se retocan las que queden peor.
@@ -19,7 +19,6 @@ La consola funciona pero parece una plantilla estándar. Se quiere que quien la 
 - Rediseñar cada página con una composición propia.
 - Cambiar flujos, textos de negocio, permisos o estructura de rutas.
 - Añadir librerías de componentes o de iconos.
-- Modo claro en esta entrega (ver decisiones).
 
 ## Antiobjetivos (sería un fracaso aunque funcione)
 
@@ -42,7 +41,7 @@ La consola funciona pero parece una plantilla estándar. Se quiere que quien la 
 
 ## Diseño
 
-**Sistema (`styles.css`).** Sustituir los tokens actuales por los de la paleta C: fondo, panel, panel elevado, línea, tinta, tinta apagada, acento, acento secundario, ok/aviso/error. Escala tipográfica con tres familias: display para títulos y cifras grandes, cuerpo para texto, mono para datos. Fondo con rejilla de puntos tenue y un resplandor suave del acento. Tarjetas con degradado sutil y borde fino; píldoras de estado con punto de color y texto; tablas con cabecera en mono mayúsculas. Se mantienen los nombres de clase que usan las páginas (`.content`, `.page-head`, `.btn`, `.badge`, tablas, formularios) para que hereden sin cambios de marcado.
+**Sistema (`styles.css`).** Sustituir los tokens actuales por los de la paleta C, definidos para claro (base) y oscuro (`prefers-color-scheme: dark`), como ya hace la consola, sin selector manual: fondo, panel, panel elevado, línea, tinta, tinta apagada, acento, acento secundario, ok/aviso/error. Escala tipográfica con tres familias: display para títulos y cifras grandes, cuerpo para texto, mono para datos. Fondo con rejilla de puntos tenue y un resplandor suave del acento. Tarjetas con degradado sutil y borde fino; píldoras de estado con punto de color y texto; tablas con cabecera en mono mayúsculas. Se mantienen los nombres de clase que usan las páginas (`.content`, `.page-head`, `.btn`, `.badge`, tablas, formularios) para que hereden sin cambios de marcado.
 
 **Menú lateral (`Layout.tsx`).** Los 21 enlaces se agrupan en Vigilancia, Parque, Control y Administración, cada uno con icono SVG propio (componente pequeño `Icon` con los trazos de la maqueta). Marca con logotipo, contador rojo en Alertas, bloque de usuario abajo. Los permisos mínimos por enlace no cambian. Barra superior con buscador visual y estado del servidor (solo presentación si no hay API de búsqueda; ver "Queda al constructor").
 
@@ -55,7 +54,7 @@ La consola funciona pero parece una plantilla estándar. Se quiere que quien la 
 ## Decisiones tomadas
 
 - Elegidas por Adri: dirección "centro de operaciones", enfoque 1, paleta C.
-- Mis llamadas, para revisar: solo tema oscuro en esta entrega, con los colores en variables para poder añadir uno claro después; fuentes autoalojadas con `@fontsource`; iconos SVG propios sin librería; texto del titular del Login "Todo tu parque, bajo control" (reemplazable).
+- Mis llamadas, para revisar: tema claro y oscuro automáticos según el sistema (Adri lo pidió; sin selector manual por ahora); en claro el acento menta se oscurece para mantener contraste; fuentes autoalojadas con `@fontsource`; iconos SVG propios sin librería; texto del titular del Login "Todo tu parque, bajo control" (reemplazable).
 
 ## Queda al constructor
 
