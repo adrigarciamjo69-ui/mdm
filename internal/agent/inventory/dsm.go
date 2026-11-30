@@ -1,7 +1,11 @@
 package inventory
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
+
+	"mdm/internal/protocol"
 )
 
 // Synology DSM no tiene /etc/os-release, dpkg ni rpm, y su DMI no identifica
@@ -86,4 +90,55 @@ func (c *linuxCollector) machine() (manufacturer, model, serial string) {
 		}
 	}
 	return manufacturer, model, serial
+}
+
+// isDSMDataVolume es verdadero para los volúmenes de datos de DSM (/volume1,
+// /volume2…). Se excluyen la partición del sistema, los volúmenes externos
+// (/volumeUSB1) y los montajes internos dentro de un volumen.
+func isDSMDataVolume(mount string) bool {
+	rest, ok := strings.CutPrefix(mount, "/volume")
+	if !ok || rest == "" {
+		return false
+	}
+	for _, r := range rest {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// parseSynoPackage convierte el INFO de un paquete de DSM en un programa
+// instalado. El nombre es displayname, o displayname_enu, o el identificador
+// del paquete; es falso si no hay ninguno.
+func parseSynoPackage(b []byte) (protocol.Software, bool) {
+	kv := parseKeyValues(b)
+	name := ""
+	for _, k := range []string{"displayname", "displayname_enu", "package"} {
+		if kv[k] != "" {
+			name = kv[k]
+			break
+		}
+	}
+	if name == "" {
+		return protocol.Software{}, false
+	}
+	return protocol.Software{Name: name, Version: kv["version"], Publisher: kv["maintainer"]}, true
+}
+
+// dsmPackages lista los paquetes instalados leyendo /var/packages/*/INFO, en
+// orden alfabético de carpeta. Un INFO ilegible o vacío se omite.
+func (c *linuxCollector) dsmPackages() []protocol.Software {
+	matches, _ := filepath.Glob(filepath.Join(c.root, "var/packages/*/INFO"))
+	sw := []protocol.Software{}
+	for _, m := range matches {
+		b, err := os.ReadFile(m)
+		if err != nil {
+			continue
+		}
+		if s, ok := parseSynoPackage(b); ok {
+			sw = append(sw, s)
+		}
+	}
+	return sw
 }

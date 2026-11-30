@@ -196,7 +196,11 @@ func (c *linuxCollector) disks(ctx context.Context) (disks []protocol.Disk, encr
 	}
 	crypt := c.cryptMap(ctx)
 	disks = []protocol.Disk{}
+	_, isDSM := c.dsm()
 	for _, m := range parseMounts(raw) {
+		if isDSM && !isDSMDataVolume(m.Mount) {
+			continue
+		}
 		d := protocol.Disk{Device: m.Device, Mount: m.Mount, Filesystem: m.FS, Encrypted: crypt[m.Mount]}
 		if size, free, err := c.statfs(m.Mount); err == nil {
 			d.SizeBytes, d.FreeBytes = size, free
@@ -265,6 +269,9 @@ func (c *linuxCollector) secureBoot() string {
 
 // software prueba dpkg y, si no da resultado, rpm.
 func (c *linuxCollector) software(ctx context.Context) ([]protocol.Software, error) {
+	if _, ok := c.dsm(); ok {
+		return c.dsmPackages(), nil
+	}
 	if out, err := c.run(ctx, "dpkg-query", "-W", "-f="+dpkgFormat); err == nil {
 		if sw := parseDpkg(out); len(sw) > 0 {
 			return sw, nil

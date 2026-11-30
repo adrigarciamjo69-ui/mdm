@@ -101,3 +101,91 @@ func mkdirAndWrite(path, content string) error {
 	}
 	return os.WriteFile(path, []byte(content), 0o644)
 }
+
+func TestIsDSMDataVolume(t *testing.T) {
+	for mount, want := range map[string]bool{
+		"/volume1": true, "/volume12": true, "/": false, "/volume": false, "/volumeUSB1": false,
+		"/volume1/@accountdb/@accountcache": false, "/tmp": false, "/volume1/": false,
+	} {
+		if got := isDSMDataVolume(mount); got != want {
+			t.Errorf("%q: %v, se esperaba %v", mount, got, want)
+		}
+	}
+}
+
+func TestParseSynoPackage(t *testing.T) {
+	cases := []struct {
+		name string
+		info string
+		want string // «nombre|versión|editor»; vacío si se descarta
+	}{
+		{"completo", "package=\"A\"\ndisplayname=\"Nombre A\"\ndisplayname_enu=\"Name A\"\nversion=\"2.6.0-12871\"\nmaintainer=\"Synology Inc.\"\n", "Nombre A|2.6.0-12871|Synology Inc."},
+		{"solo displayname_enu", "package=\"B\"\ndisplayname_enu=\"Name B\"\nversion=\"1\"\n", "Name B|1|"},
+		{"solo package", "package=\"C\"\nversion=\"1.0.0-0001\"\n", "C|1.0.0-0001|"},
+		{"vacío", "", ""},
+		{"solo ruido", "\n\nnada\n", ""},
+	}
+	for _, c := range cases {
+		sw, ok := parseSynoPackage([]byte(c.info))
+		got := ""
+		if ok {
+			got = sw.Name + "|" + sw.Version + "|" + sw.Publisher
+		}
+		if got != c.want {
+			t.Errorf("%s: %q, se esperaba %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestDSM_DisksSoloVolumenesDeDatos(t *testing.T) {
+	inv := dsmCollector().Collect(ctx)
+	got := map[string]string{}
+	for _, d := range inv.Disks {
+		got[d.Mount] = d.Filesystem
+	}
+	if len(got) != 2 || got["/volume1"] != "btrfs" || got["/volume3"] != "btrfs" {
+		t.Errorf("discos: %v", got)
+	}
+	for _, d := range inv.Disks {
+		if d.Encrypted {
+			t.Errorf("sin lsblk el cifrado no se puede afirmar: %+v", d)
+		}
+	}
+	if inv.Security.DiskEncryption != "unknown" {
+		t.Errorf("el cifrado debe ser desconocido, no %q", inv.Security.DiskEncryption)
+	}
+}
+
+func TestDSM_SoftwareDePaquetes(t *testing.T) {
+	inv := dsmCollector().Collect(ctx)
+	for _, s := range inv.Unavailable {
+		if s == "software" {
+			t.Fatal("el software de DSM no debe quedar como no disponible")
+		}
+	}
+	got := []string{}
+	for _, s := range inv.Software {
+		got = append(got, s.Name+"|"+s.Version+"|"+s.Publisher)
+	}
+	want := []string{"Active Backup for Microsoft 365|2.6.0-12871|Synology Inc.", "SinNombre|1.0.0-0001|", "Solo Ingles|3.2-9|Otro Editor"}
+	if len(got) != len(want) {
+		t.Fatalf("paquetes: %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("paquete %d: %q, se esperaba %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestDSM_SinPaquetes(t *testing.T) {
+	c := dsmCollector()
+	c.root = t.TempDir()
+	if err := mkdirAndWrite(c.root+"/etc.defaults/VERSION", "productversion=\"7.2\"\n"); err != nil {
+		t.Fatal(err)
+	}
+	sw, err := c.software(ctx)
+	if err != nil || len(sw) != 0 {
+		t.Errorf("sin /var/packages: lista vacía y sin error, no %v / %v", sw, err)
+	}
+}
