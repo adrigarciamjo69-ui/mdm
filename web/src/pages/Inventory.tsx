@@ -158,12 +158,25 @@ export default function Inventory() {
   const pages = assets.data?.pages;
   const data = pages ? { items: pages.flatMap((p) => p.items), total: pages[0]?.total ?? 0 } : undefined;
 
-  const toggle = (a: Asset) => setSelected((prev) => {
-    const next = new Map(prev);
-    if (next.has(a.id)) next.delete(a.id);
-    else next.set(a.id, a);
-    return next;
-  });
+  // Último activo pulsado: con Mayús, se marca (o desmarca) todo el tramo
+  // entre él y el nuevo, como en el Explorador de Windows o en Gmail.
+  const anchor = useRef<string | null>(null);
+  const toggle = (a: Asset, range = false) => {
+    const items = data?.items ?? [];
+    const from = range && anchor.current ? items.findIndex((x) => x.id === anchor.current) : -1;
+    const to = items.findIndex((x) => x.id === a.id);
+    const on = !selected.has(a.id);
+    setSelected((prev) => {
+      const next = new Map(prev);
+      const rows = from >= 0 && to >= 0 ? items.slice(Math.min(from, to), Math.max(from, to) + 1) : [a];
+      for (const r of rows) {
+        if (on) next.set(r.id, r);
+        else next.delete(r.id);
+      }
+      return next;
+    });
+    anchor.current = a.id;
+  };
   const agentSel = [...selected.values()].filter((a) => a.device && a.device.status !== "revoked");
   const platforms = new Set(agentSel.map((a) => a.device!.platform));
 
@@ -261,7 +274,10 @@ export default function Inventory() {
           )}
           <DataTable columns={[{
             key: "select", label: "Seleccionar", hideLabel: true, className: "col-select",
-            render: (a: Asset) => <input type="checkbox" aria-label={`Seleccionar ${a.name}`} checked={selected.has(a.id)} onChange={() => toggle(a)} />,
+            render: (a: Asset) => <input type="checkbox" aria-label={`Seleccionar ${a.name}`} checked={selected.has(a.id)}
+              onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); /* que Mayús no seleccione el texto de la tabla */ }}
+              onClick={(e) => toggle(a, e.shiftKey)} onChange={() => { /* lo hace onClick, que sabe si se pulsó Mayús */ }}
+              title="Mayús + clic selecciona todo el tramo desde el último marcado" />,
           }, ...visibleColumns]} rows={data.items} rowKey={(a) => a.id} sort={sort} order={order} onSort={onSort}
             loading={assets.isPlaceholderData} caption="Inventario" />
           <div ref={sentinel} className="list-footer small muted" style={{ marginTop: "0.75rem", display: "flex", gap: "1rem", alignItems: "center" }}>

@@ -256,3 +256,27 @@ describe("Inventario · grupos, compra y cambios en bloque", () => {
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ ids: ["a2", "a3"], group_id: "g1", purchase_order: "PO-200", price: 1050.5 });
   });
 });
+
+describe("Inventario · selección por tramos", () => {
+  it("con Mayús + clic se marca y desmarca todo el tramo", async () => {
+    const rows = ["A", "B", "C", "D", "E", "F"].map((n, i) => asset({ id: `x${i}`, name: `PC-${n}` }));
+    setup({ "GET /assets": { body: page(rows) }, "GET /assets/departments": { body: [] } });
+    renderApp("/inventario");
+    const user = userEvent.setup();
+    const box = (n: string) => screen.getByRole("checkbox", { name: `Seleccionar PC-${n}` });
+    await user.click(await screen.findByRole("checkbox", { name: "Seleccionar PC-B" }));
+    await user.keyboard("{Shift>}");
+    await user.click(box("E"));
+    await user.keyboard("{/Shift}");
+    expect(["B", "C", "D", "E"].map((n) => (box(n) as HTMLInputElement).checked)).toEqual([true, true, true, true]);
+    expect((box("A") as HTMLInputElement).checked || (box("F") as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText("4 seleccionados")).toBeInTheDocument();
+    // Hacia arriba y desmarcando: desde E (último pulsado) hasta C.
+    await user.click(box("E"));
+    await user.keyboard("{Shift>}");
+    await user.click(box("C"));
+    await user.keyboard("{/Shift}");
+    expect(screen.getByText("1 seleccionado")).toBeInTheDocument();
+    expect((box("B") as HTMLInputElement).checked).toBe(true);
+  });
+});
