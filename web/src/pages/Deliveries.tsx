@@ -8,6 +8,7 @@ import Pagination from "../components/Pagination";
 import EmptyState from "../components/EmptyState";
 import PersonPicker from "../components/PersonPicker";
 import ConfirmDialog from "../components/ConfirmDialog";
+import SignatureBlock from "../components/SignatureBlock";
 import { useDebounced } from "../lib/hooks";
 import { formatDate } from "../lib/format";
 import type { PdfRecord } from "../lib/deliveryPdf";
@@ -288,6 +289,8 @@ export function DeliveryEdit() {
           </div>
         )}
       </section>
+
+      {d?.status === "confirmada" && <SignatureBlock delivery={d} pdfRecord={pdfRecord()} settings={settings.data} />}
 
       {error && <p className="form-error" role="alert">{error}</p>}
       {canEdit && (

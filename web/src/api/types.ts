@@ -490,3 +490,22 @@ export interface DeliverySettings {
   colors: { entrega: { primary: string; footer: string }; devolucion: { primary: string; footer: string } };
   clauses: { entrega: string[]; devolucion: string[] };
 }
+
+/** Petición de firma de un acta (la última). */
+export interface SignatureRequest {
+  id: string;
+  status: "pendiente" | "firmada" | "caducada" | "anulada";
+  recipient_email: string;
+  created_by: string;
+  created_at: string;
+  expires_at: string;
+  signed_at: string | null;
+  signed: boolean;
+}
+
+/** Respuesta al crear o reenviar: añade el enlace y el resultado del correo. */
+export interface SignatureCreated extends SignatureRequest {
+  link: string;
+  email_sent: boolean;
+  email_error: string;
+}
