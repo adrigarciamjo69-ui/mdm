@@ -139,6 +139,11 @@ func (s *Store) SignatureRequestByID(ctx context.Context, deliveryID, id uuid.UU
 	return sigByWhere(ctx, s.pool, `r.id = $1 AND r.delivery_id = $2`, id, deliveryID)
 }
 
+// GetSignatureRequest devuelve una petición por su id (ErrNotFound si no existe).
+func (s *Store) GetSignatureRequest(ctx context.Context, id uuid.UUID) (SignatureRequest, error) {
+	return sigByWhere(ctx, s.pool, `r.id = $1`, id)
+}
+
 func (s *Store) SignatureByTokenHash(ctx context.Context, hash string) (SignatureRequest, error) {
 	return sigByWhere(ctx, s.pool, `r.token_hash = $1`, hash)
 }

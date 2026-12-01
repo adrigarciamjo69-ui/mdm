@@ -19,6 +19,7 @@ const (
 	CodeConflict       = "conflict"
 	CodeTooLarge       = "too_large"
 	CodeRateLimited    = "rate_limited"
+	CodeGone           = "gone"
 	CodeUnavailable    = "unavailable"
 )
 
