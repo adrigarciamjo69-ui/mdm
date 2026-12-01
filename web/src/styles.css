@@ -623,3 +623,8 @@ details.panel summary { cursor: pointer; }
   border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.1rem 1.25rem; min-width: 0;
 }
 .card > .eyebrow { margin-bottom: 0.85rem; display: flex; justify-content: space-between; gap: 0.5rem; }
+
+/* Lienzo de firma */
+.sig-pad { max-width: 36rem; }
+.sig-pad canvas { display: block; width: 100%; aspect-ratio: 600 / 220; background: #fff; border: 1px dashed var(--line-strong, var(--line)); border-radius: 0.5rem; touch-action: none; cursor: crosshair; }
+.sig-pad-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 0.4rem; }

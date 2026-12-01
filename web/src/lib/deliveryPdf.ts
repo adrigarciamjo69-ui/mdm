@@ -44,7 +44,20 @@ function formatDay(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
+/** Área de firma en el PDF: milímetros, origen arriba a la izquierda, página desde 1. */
+export interface SignBox { page: number; x: number; y: number; w: number; h: number; caption_y: number }
+
+export interface PdfLayout { doc: jsPDF; workerBox: SignBox }
+
 export function buildDeliveryPdf(r: PdfRecord, s: DeliverySettings): jsPDF {
+  return layoutDeliveryPdf(r, s).doc;
+}
+
+/**
+ * Genera el PDF y devuelve además dónde queda el recuadro de firma del
+ * trabajador. Con `companySignature` (PNG en data URL) dibuja la firma de la empresa.
+ */
+export function layoutDeliveryPdf(r: PdfRecord, s: DeliverySettings, opts: { companySignature?: string } = {}): PdfLayout {
   const isE = r.type !== "devolucion";
   const colors = isE ? s.colors.entrega : s.colors.devolucion;
   const pri = hexToRgb(colors.primary || "#1c3ca8");
@@ -213,6 +226,14 @@ export function buildDeliveryPdf(r: PdfRecord, s: DeliverySettings): jsPDF {
   doc.setLineWidth(0.45);
   doc.rect(lx, y, bW, 9 + bH, "S");
   doc.rect(rx, y, bW, 9 + bH, "S");
+  // Área de firma: entre el nombre y la línea de firma de cada recuadro.
+  const sigTop = y + 17, sigH = y + 9 + bH - 17 - sigTop;
+  const workerBox: SignBox = { page: doc.getNumberOfPages(), x: lx + 3, y: sigTop, w: bW - 6, h: sigH, caption_y: y + 9 + bH - 3 };
+  if (opts.companySignature) {
+    const props = doc.getImageProperties(opts.companySignature);
+    const w = Math.min(bW - 6, (sigH * props.width) / props.height), h = (w * props.height) / props.width;
+    doc.addImage(opts.companySignature, "PNG", rx + 3 + (bW - 6 - w) / 2, sigTop + (sigH - h) / 2, w, h);
+  }
   y += 9 + bH + 8;
 
   const closing = isE
@@ -242,7 +263,7 @@ export function buildDeliveryPdf(r: PdfRecord, s: DeliverySettings): jsPDF {
     doc.setFontSize(60);
     doc.text("BORRADOR", W / 2, H / 2, { align: "center", angle: 30 });
   }
-  return doc;
+  return { doc, workerBox };
 }
 
 export function downloadDeliveryPdf(r: PdfRecord, s: DeliverySettings) {

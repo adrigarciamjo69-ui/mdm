@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDeliveryPdf, fillClause, pdfFileName, surnameFirst, type PdfRecord } from "./deliveryPdf";
+import { buildDeliveryPdf, fillClause, layoutDeliveryPdf, pdfFileName, surnameFirst, type PdfRecord } from "./deliveryPdf";
 import type { DeliverySettings } from "../api/types";
 
 const settings: DeliverySettings = {
@@ -40,5 +40,39 @@ describe("PDF de las actas", () => {
     expect(text).toContain("JUSTIFICANTE DE DEVOLUCI");
     expect(text).toContain("Gil Martín, Luis devuelve el material.");
     expect(text).toContain("BORRADOR");
+  });
+});
+
+const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+describe("PDF para firmar", () => {
+  it("devuelve el recuadro del trabajador dentro de A4", () => {
+    const { doc, workerBox: b } = layoutDeliveryPdf(record, settings);
+    expect(b.page).toBe(1);
+    expect(b.x).toBeGreaterThan(0);
+    expect(b.w).toBeGreaterThan(20);
+    expect(b.h).toBeGreaterThan(10);
+    expect(b.x + b.w).toBeLessThanOrEqual(210);
+    expect(b.y + b.h).toBeLessThanOrEqual(297);
+    expect(b.caption_y).toBeGreaterThan(b.y + b.h - 1);
+    expect(b.caption_y).toBeLessThanOrEqual(297);
+    expect(doc.getNumberOfPages()).toBe(1);
+  });
+
+  it("con muchas líneas el recuadro cae en una página posterior, la última", () => {
+    const items = Array.from({ length: 30 }, (_, i) => ({ asset_id: null, category: "Portátil", brand: "Lenovo", model: `T${i}`, serial: `S${i}`, observations: "x" }));
+    const { doc, workerBox } = layoutDeliveryPdf({ ...record, items }, settings);
+    expect(workerBox.page).toBeGreaterThan(1);
+    expect(workerBox.page).toBe(doc.getNumberOfPages());
+    expect(workerBox.y + workerBox.h).toBeLessThanOrEqual(297);
+  });
+
+  it("la firma de la empresa se dibuja como imagen y sin ella no hay imágenes", () => {
+    expect(layoutDeliveryPdf(record, settings).doc.output()).not.toContain("/Subtype /Image");
+    expect(layoutDeliveryPdf(record, settings, { companySignature: PIXEL }).doc.output()).toContain("/Subtype /Image");
+  });
+
+  it("buildDeliveryPdf sigue devolviendo el mismo documento", () => {
+    expect(buildDeliveryPdf(record, settings).getNumberOfPages()).toBe(layoutDeliveryPdf(record, settings).doc.getNumberOfPages());
   });
 });
