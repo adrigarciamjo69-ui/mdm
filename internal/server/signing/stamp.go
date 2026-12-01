@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image/png"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
@@ -76,16 +77,71 @@ func Stamp(pdf, sigPNG []byte, box Box, caption string) ([]byte, error) {
 		return nil, fmt.Errorf("estampar la firma: %w", err)
 	}
 
-	txtDesc := fmt.Sprintf("pos:bl, off:%.3f %.3f, points:6, fillcolor:0.25 0.25 0.25, rot:0, scale:1 abs, op:1", box.X, pageH-box.CaptionY)
-	tm, err := api.TextWatermark(caption, txtDesc, true, false, types.MILLIMETRES)
-	if err != nil {
-		return nil, fmt.Errorf("estampar la constancia: %w", err)
-	}
-	var out bytes.Buffer
-	if err := api.AddWatermarks(bytes.NewReader(withSig.Bytes()), &out, pages, tm, nil); err != nil {
-		return nil, fmt.Errorf("estampar la constancia: %w", err)
+	// La constancia se parte en líneas que quepan en el ancho del recuadro; la
+	// última queda en CaptionY y las anteriores justo encima.
+	lines := wrapCaption(caption, box.W)
+	out := bytes.NewBuffer(withSig.Bytes())
+	for i, line := range lines {
+		y := box.CaptionY - float64(len(lines)-1-i)*captionLineMM
+		txtDesc := fmt.Sprintf("pos:bl, off:%.3f %.3f, points:%d, fillcolor:0.25 0.25 0.25, rot:0, scale:1 abs, op:1", box.X, pageH-y, captionPoints)
+		tm, err := api.TextWatermark(line, txtDesc, true, false, types.MILLIMETRES)
+		if err != nil {
+			return nil, fmt.Errorf("estampar la constancia: %w", err)
+		}
+		var next bytes.Buffer
+		if err := api.AddWatermarks(bytes.NewReader(out.Bytes()), &next, pages, tm, nil); err != nil {
+			return nil, fmt.Errorf("estampar la constancia: %w", err)
+		}
+		out = &next
 	}
 	return out.Bytes(), nil
+}
+
+const (
+	captionPoints = 6
+	captionLineMM = 2.6
+	// Ancho medio de un carácter de Helvetica con margen de seguridad (0,55 em).
+	captionCharMM = captionPoints * 0.55 / ptPerMM
+)
+
+// wrapCaption parte el texto por palabras en líneas de como mucho widthMM.
+// Un salto de línea explícito se respeta.
+func wrapCaption(text string, widthMM float64) []string {
+	max := int(widthMM / captionCharMM)
+	if max < 10 {
+		max = 10
+	}
+	var lines []string
+	for _, para := range strings.Split(text, "\n") {
+		cur := ""
+		for _, w := range strings.Fields(para) {
+			for len([]rune(w)) > max { // palabra más larga que la línea
+				r := []rune(w)
+				if cur != "" {
+					lines = append(lines, cur)
+					cur = ""
+				}
+				lines = append(lines, string(r[:max]))
+				w = string(r[max:])
+			}
+			switch {
+			case cur == "":
+				cur = w
+			case len([]rune(cur))+1+len([]rune(w)) <= max:
+				cur += " " + w
+			default:
+				lines = append(lines, cur)
+				cur = w
+			}
+		}
+		if cur != "" {
+			lines = append(lines, cur)
+		}
+	}
+	if len(lines) == 0 {
+		lines = []string{""}
+	}
+	return lines
 }
 
 // RequestTTL es lo que dura el enlace de firma.

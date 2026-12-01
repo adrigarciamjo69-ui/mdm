@@ -128,3 +128,39 @@ func TestStamp_Rejects(t *testing.T) {
 		t.Error("Box fuera de A4 no es válido")
 	}
 }
+
+// countDark cuenta píxeles oscuros (texto gris/negro) dentro del rectángulo en mm.
+func countDark(img image.Image, x, y, w, h float64) int {
+	const ppm = 100 / 25.4
+	n := 0
+	for py := int(y * ppm); py < int((y+h)*ppm); py++ {
+		for px := int(x * ppm); px < int((x+w)*ppm); px++ {
+			r, g, b, _ := img.At(px, py).RGBA()
+			if r>>8 < 150 && g>>8 < 150 && b>>8 < 150 {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+func TestStamp_LongCaptionWrapsInsideBox(t *testing.T) {
+	if _, err := exec.LookPath("pdftoppm"); err != nil {
+		t.Skip("falta pdftoppm")
+	}
+	box := Box{Page: 2, X: 20, Y: 100, W: 60, H: 30, CaptionY: 134}
+	caption := "Firmado electrónicamente el 01/12/2026 08:10 · IP 2001:db8:85a3:0000:0000:8a2e:0370:7334 · huella 3fa9c1d2e4b5a687"
+	out, err := Stamp(fixture(t), redPNG(t, 200, 80), box, caption)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2 := render(t, out, "2")
+	// Ni una gota de texto a la derecha del recuadro (el rojo de la firma no cuenta como oscuro).
+	if n := countDark(p2, box.X+box.W+1, box.CaptionY-6, 40, 12); n != 0 {
+		t.Fatalf("la constancia se sale del recuadro: %d píxeles", n)
+	}
+	// Y sí hay texto dentro, en más de una línea.
+	if n := countDark(p2, box.X, box.CaptionY-6, box.W, 7); n < 30 {
+		t.Fatalf("no se ve la constancia dentro del recuadro: %d", n)
+	}
+}
