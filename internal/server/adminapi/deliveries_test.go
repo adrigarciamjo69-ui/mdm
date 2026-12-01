@@ -65,7 +65,20 @@ func TestDelivery_ConfirmEntregaAssigns(t *testing.T) {
 	// Ya no se puede editar ni borrar ni confirmar de nuevo.
 	wantError(t, op.do("POST", "/deliveries/"+d.ID+"/confirm", nil), 409, "conflict")
 	wantError(t, op.do("PATCH", "/deliveries/"+d.ID, map[string]any{"type": "entrega", "user_id": ana.ID.String(), "date": "2026-11-24"}), 409, "conflict")
-	wantError(t, a.loginAs(auth.RoleAdmin).do("DELETE", "/deliveries/"+d.ID, nil), 409, "conflict")
+	// Solo un administrador puede borrarla, y el borrado vale también para actas confirmadas.
+	wantError(t, op.do("DELETE", "/deliveries/"+d.ID, nil), 403, "forbidden")
+	defer func() {
+		admin := a.loginAs(auth.RoleAdmin)
+		wantStatus(t, admin.do("DELETE", "/deliveries/"+d.ID, nil), 204)
+		wantError(t, admin.do("GET", "/deliveries/"+d.ID, nil), 404, "not_found")
+		if l := decode[[]deliveryResp](t, op.do("GET", "/assets/"+lap.ID+"/deliveries", nil)); len(l) != 0 {
+			t.Fatalf("el acta borrada no debe salir en el activo: %+v", l)
+		}
+		e := a.findAudit("delivery.deleted")
+		if e == nil || !strings.Contains(string(e.Details), "confirmada") {
+			t.Fatalf("la auditoría debe recordar el estado: %+v", e)
+		}
+	}()
 	// Las actas del activo y de la persona.
 	if l := decode[[]deliveryResp](t, op.do("GET", "/assets/"+lap.ID+"/deliveries", nil)); len(l) != 1 {
 		t.Fatalf("actas del activo: %+v", l)

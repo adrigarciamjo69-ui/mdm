@@ -171,19 +171,22 @@ func (s *Store) UpdateHandover(ctx context.Context, id uuid.UUID, in HandoverInp
 	return s.HandoverByID(ctx, id)
 }
 
-// DeleteHandover borra un borrador. ErrConflict si ya no es borrador.
+// DeleteHandover borra un acta en cualquier estado, con sus peticiones de firma
+// y los PDF firmados que añadió a los activos. No deshace los cambios que la
+// confirmación hizo en los activos. ErrNotFound si no existe.
 func (s *Store) DeleteHandover(ctx context.Context, id uuid.UUID) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	st, err := lockHandover(ctx, tx, id)
-	if err != nil {
+	if _, err := lockHandover(ctx, tx, id); err != nil {
 		return err
 	}
-	if st != DeliveryDraft {
-		return ErrConflict
+	if _, err := tx.Exec(ctx, `DELETE FROM asset_documents
+	    WHERE sha256 IN (SELECT final_sha256 FROM signature_requests WHERE delivery_id = $1 AND final_sha256 <> '')
+	      AND asset_id IN (SELECT asset_id FROM delivery_items WHERE record_id = $1 AND asset_id IS NOT NULL)`, id); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM delivery_records WHERE id = $1`, id); err != nil {
 		return err

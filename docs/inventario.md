@@ -77,7 +77,7 @@ Actas de entrega y devolución de material:
 2. Añade activos del inventario o líneas sueltas (un cargador, un ratón…). En una devolución desde la ficha de la persona, sus activos ya vienen añadidos.
 3. **Vista previa PDF** en cualquier momento (con marca «BORRADOR»).
 4. **Confirmar acta**: recibe número (`ENT-2026-0001`, `DEV-2026-0001`) y ya no se edita. En una entrega, los activos pasan a la persona y a «en uso»; en una devolución, quedan sin persona y «en almacén».
-5. Un administrador puede **anular** un acta confirmada (no deshace los cambios en los activos).
+5. Un administrador puede **anular** un acta confirmada (no deshace los cambios en los activos; el acta sigue en el listado como anulada) o **eliminarla** en cualquier estado: desaparece del listado, de las fichas de los activos y de la persona, con sus peticiones de firma y el PDF firmado que se añadió a los activos. Eliminar tampoco deshace los cambios en los activos ni recupera el número, y queda anotado en la auditoría.
 
 Los datos de la empresa, el logotipo, los colores y las cláusulas del PDF se configuran en **Ajustes › Ajustes del inventario › Actas de entrega**. Las cláusulas admiten `{empresa}`, `{trabajador}` y `{ciudad}`.
 
@@ -97,4 +97,4 @@ Detalles: el enlace caduca a los **7 días**, solo sirve una vez y solo hay una 
 |---|---|
 | Ver inventario, usuarios, licencias y actas; exportar | Solo lectura |
 | Crear y editar activos y licencias, asignar, importar, documentos, restaurar de la papelera, crear y confirmar actas, sincronizar usuarios | Operador |
-| Mandar a la papelera y eliminar definitivamente, eliminar licencias y borradores de actas, anular actas, enlazar, desenlazar y fusionar, ver claves, categorías, Entra ID y datos de las actas | Administrador |
+| Mandar a la papelera y eliminar definitivamente, eliminar licencias y actas, anular actas, enlazar, desenlazar y fusionar, ver claves, categorías, Entra ID y datos de las actas | Administrador |

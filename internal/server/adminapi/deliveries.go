@@ -260,7 +260,7 @@ func (a *api) deleteDelivery(w http.ResponseWriter, r *http.Request) {
 		a.deliveryError(w, r, err)
 		return
 	}
-	a.auditDelivery(r, audit.DeliveryDeleted, d, nil)
+	a.auditDelivery(r, audit.DeliveryDeleted, d, map[string]any{"status": d.Status})
 	w.WriteHeader(http.StatusNoContent)
 }
 

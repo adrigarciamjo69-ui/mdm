@@ -92,4 +92,31 @@ describe("Doc. Entrega", () => {
     await screen.findByRole("link", { name: "Borrador" });
     expect(screen.queryByRole("link", { name: "Nueva acta" })).toBeNull();
   });
+
+  it("un administrador elimina un acta confirmada tras confirmarlo y vuelve al listado", async () => {
+    const calls = mockApi({ ...base("admin"), "GET /deliveries/d1": { body: delivery({ number: "ENT-2026-0001", status: "confirmada" }) },
+      "GET /deliveries/d1/signature": { status: 404, body: { error: { code: "not_found", message: "x" } } },
+      "DELETE /deliveries/d1": { status: 204 }, "GET /deliveries": { body: page([]) } });
+    renderApp("/actas/d1");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Eliminar acta" }));
+    const dialog = screen.getByRole("dialog", { name: "Eliminar esta acta" });
+    expect(within(dialog).getByText(/no deshace los cambios en los activos/i)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Eliminar" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/deliveries/d1")).toBe(true));
+    expect(await screen.findByRole("heading", { name: /Doc\. Entrega|Actas/ })).toBeInTheDocument();
+  });
+
+  it("también se elimina una anulada; un operador no ve el botón; el borrador conserva su texto", async () => {
+    mockApi({ ...base("admin"), "GET /deliveries/d1": { body: delivery({ number: "ENT-2026-0001", status: "anulada", cancel_reason: "prueba" }) },
+      "GET /deliveries/d1/signature": { status: 404, body: { error: { code: "not_found", message: "x" } } } });
+    const { unmount } = renderApp("/actas/d1");
+    expect(await screen.findByRole("button", { name: "Eliminar acta" })).toBeInTheDocument();
+    unmount();
+    mockApi({ ...base("operator"), "GET /deliveries/d1": { body: delivery({ number: "ENT-2026-0001", status: "confirmada" }) },
+      "GET /deliveries/d1/signature": { status: 404, body: { error: { code: "not_found", message: "x" } } } });
+    renderApp("/actas/d1");
+    await screen.findByText("Confirmada");
+    expect(screen.queryByRole("button", { name: "Eliminar acta" })).toBeNull();
+  });
 });

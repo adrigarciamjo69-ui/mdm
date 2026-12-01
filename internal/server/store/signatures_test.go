@@ -210,3 +210,51 @@ func TestSignature_FilesSurvivePurge(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteHandover_AnyStatusAndCleansSignatureArtifacts(t *testing.T) {
+	s := storetest.New(t)
+	a := newActa(t, s, 1, nil, true)
+	r := newSig(t, s, a, "del")
+	if _, err := s.CompleteSignature(ctx, store.SignInput{ID: r.ID, Now: time.Now(), SignaturePNG: []byte("p"), FinalFile: finalOf("del"), FinalSHA256: "fin-del", Filename: "firmada.pdf"}); err != nil {
+		t.Fatal(err)
+	}
+	// Un documento que no viene de la firma debe sobrevivir.
+	if _, err := s.AddAssetDocument(ctx, store.AssetDocument{AssetID: a.assets[0].ID, SHA256: "otro", Filename: "factura.pdf", Size: 5, UploadedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteHandover(ctx, a.id); err != nil {
+		t.Fatalf("borrar un acta confirmada y firmada: %v", err)
+	}
+	if _, err := s.HandoverByID(ctx, a.id); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("el acta debe desaparecer: %v", err)
+	}
+	if _, err := s.GetSignatureRequest(ctx, r.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("la petición de firma debe desaparecer: %v", err)
+	}
+	docs, _ := s.ListAssetDocuments(ctx, a.assets[0].ID)
+	if len(docs) != 1 || docs[0].Filename != "factura.pdf" {
+		t.Fatalf("solo debe quedar el documento ajeno: %+v", docs)
+	}
+	// No toca a los activos y no se puede borrar dos veces.
+	if as, err := s.AssetByID(ctx, a.assets[0].ID); err != nil || as.Status != store.AssetInUse {
+		t.Fatalf("el activo no cambia: %+v %v", as, err)
+	}
+	if err := s.DeleteHandover(ctx, a.id); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("borrar de nuevo: %v", err)
+	}
+}
+
+func TestDeleteHandover_CancelledAndDraft(t *testing.T) {
+	s := storetest.New(t)
+	c := newActa(t, s, 1, nil, true)
+	if _, err := s.CancelHandover(ctx, c.id, "prueba"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteHandover(ctx, c.id); err != nil {
+		t.Fatalf("anulada: %v", err)
+	}
+	d := newActa(t, s, 1, nil, false)
+	if err := s.DeleteHandover(ctx, d.id); err != nil {
+		t.Fatalf("borrador: %v", err)
+	}
+}

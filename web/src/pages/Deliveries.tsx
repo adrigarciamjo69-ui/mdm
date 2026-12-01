@@ -235,7 +235,7 @@ export function DeliveryEdit() {
         <div className="page-actions">
           {editable ? <button className="btn" onClick={() => void pdf()}>Vista previa PDF</button> : <button className="btn btn-primary" onClick={() => void pdf()}>Descargar PDF</button>}
           {d?.status === "confirmada" && can("admin") && <button className="btn btn-danger-outline" onClick={() => setDialog("cancel")}>Anular</button>}
-          {d?.status === "borrador" && can("admin") && <button className="btn btn-quiet" onClick={() => setDialog("delete")}>Eliminar borrador</button>}
+          {d && can("admin") && <button className="btn btn-quiet" onClick={() => setDialog("delete")}>{d.status === "borrador" ? "Eliminar borrador" : "Eliminar acta"}</button>}
         </div>
       </div>
 
@@ -307,7 +307,10 @@ export function DeliveryEdit() {
             : "Se le dará número definitivo y los activos del inventario quedarán sin persona y en almacén. Después no se puede editar."}
           confirmLabel="Confirmar" onConfirm={confirm} onCancel={() => setDialog(null)} />
       )}
-      {dialog === "delete" && <ConfirmDialog title="Eliminar este borrador" body="El borrador desaparece. No afecta a ningún activo." confirmLabel="Eliminar" danger onConfirm={remove} onCancel={() => setDialog(null)} />}
+      {dialog === "delete" && (d?.status === "borrador"
+        ? <ConfirmDialog title="Eliminar este borrador" body="El borrador desaparece. No afecta a ningún activo." confirmLabel="Eliminar" danger onConfirm={remove} onCancel={() => setDialog(null)} />
+        : <ConfirmDialog title="Eliminar esta acta" body="El acta desaparece del listado y de la ficha de los activos, con sus peticiones de firma y el PDF firmado que se añadió a los activos. No deshace los cambios en los activos (persona y estado) ni recupera su número. Esta acción no se puede deshacer."
+            confirmLabel="Eliminar" danger onConfirm={remove} onCancel={() => setDialog(null)} />)}
       {dialog === "cancel" && (
         <div className="dialog-backdrop">
           <div className="confirm" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
