@@ -6,6 +6,7 @@ import { AuthProvider } from "./auth/AuthContext";
 import Layout from "./components/Layout";
 import { NotFound, RequireAuth, RequireRole } from "./components/Guards";
 import Login from "./pages/Login";
+import Sign from "./pages/Sign";
 import Summary from "./pages/Summary";
 import Inventory, { DevicesRedirect } from "./pages/Inventory";
 import AssetDetail, { NewAsset } from "./pages/AssetDetail";
@@ -66,6 +67,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/firmar/:token" element={<Sign />} />
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<Summary />} />
         <Route path="dispositivos" element={<DevicesRedirect />} />
