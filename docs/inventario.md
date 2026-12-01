@@ -86,10 +86,10 @@ Los datos de la empresa, el logotipo, los colores y las cláusulas del PDF se co
 Un acta **confirmada** se puede firmar en línea, sin papel:
 
 1. En la acta confirmada, **Pedir firma**: firma la empresa en pantalla y se indica el correo del receptor (por defecto, el de la persona).
-2. El receptor recibe un correo con un enlace personal. Se abre sin iniciar sesión, desde cualquier sitio con acceso a la consola; muestra el PDF, una casilla de conformidad y el lienzo de firma.
-3. Al firmar, el servidor estampa la firma del receptor, la fecha y hora, la IP y la huella del documento original en el PDF; el PDF firmado se adjunta a los activos de la acta y se envía por correo al receptor y a quien pidió la firma.
+2. El receptor recibe un correo con un enlace personal. Se abre sin iniciar sesión, desde cualquier sitio con acceso a la consola; muestra el PDF, una casilla de conformidad, el campo **DNI o NIE** y el lienzo de firma. Si el acta ya lleva DNI, el que escribe el receptor debe coincidir; si no, se valida como DNI/NIE con su letra.
+3. Al firmar, el servidor estampa la firma del receptor, el DNI, la fecha y hora, la IP y la huella del documento original en el PDF; el PDF firmado se adjunta a los activos de la acta y se envía por correo al receptor y a quien pidió la firma.
 
-Detalles: el enlace caduca a los **7 días**, solo sirve una vez y solo hay una petición pendiente por acta (se puede **reenviar** o **anular**). Si el correo no sale, la consola muestra el enlace para copiarlo. Se guardan como prueba la firma, la IP, el navegador, las huellas SHA-256 del original y del firmado y el registro de auditoría. Es una **firma electrónica simple**: acredita el consentimiento con estas pruebas, pero no usa certificado (no es firma avanzada ni cualificada).
+Detalles: el enlace caduca a los **7 días**, solo sirve una vez y solo hay una petición pendiente por acta (se puede **reenviar** o **anular**). Si el correo no sale, la consola muestra el enlace para copiarlo. Se guardan como prueba la firma, el DNI, la IP, el navegador, las huellas SHA-256 del original y del firmado y el registro de auditoría. Es una **firma electrónica simple**: acredita el consentimiento con estas pruebas, pero no usa certificado (no es firma avanzada ni cualificada).
 
 ## Permisos
 

@@ -104,7 +104,7 @@ func TestSigning_EndToEnd(t *testing.T) {
 	if info.Code != 200 || info.Header().Get("X-Frame-Options") != "DENY" || !strings.Contains(info.Body.String(), "Ana Pérez") {
 		t.Fatalf("info: %d %v %s", info.Code, info.Header(), info.Body.String())
 	}
-	body, _ := json.Marshal(map[string]any{"signature_png": inkDataURL(t), "consent": true})
+	body, _ := json.Marshal(map[string]any{"signature_png": inkDataURL(t), "consent": true, "dni": "12345678Z"})
 	if w := x.do("POST", "/api/sign/"+x.token, string(body)); w.Code != 200 {
 		t.Fatalf("firmar: %d %s", w.Code, w.Body.String())
 	}

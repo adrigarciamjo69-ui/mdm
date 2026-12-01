@@ -58,7 +58,10 @@ func inkPNG(t *testing.T, w, h int, ink bool) string {
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { return newEnvDNI(t, "1") }
+
+// newEnvDNI crea el entorno con un acta cuyo DNI es actaDNI (vacío = sin DNI).
+func newEnvDNI(t *testing.T, actaDNI string) *env {
 	t.Helper()
 	s := storetest.New(t)
 	fs := files.New(t.TempDir(), 0)
@@ -78,7 +81,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	e.assetID = as.ID
-	h, err := s.CreateHandover(bg, store.HandoverInput{Type: store.DeliveryEntrega, UserID: ana.ID, RecipientDNI: "1", Date: e.now, Responsible: "Técnico",
+	h, err := s.CreateHandover(bg, store.HandoverInput{Type: store.DeliveryEntrega, UserID: ana.ID, RecipientDNI: actaDNI, Date: e.now, Responsible: "Técnico",
 		CreatedBy: &adm.ID, Items: []store.HandoverItem{{AssetID: &as.ID, Category: "Portátil"}, {AssetID: &as.ID, Category: "Portátil"}, {Category: "Ratón"}}})
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +128,11 @@ func (e *env) do(method, path string, body any) *httptest.ResponseRecorder {
 }
 
 func (e *env) sign(token string, png string, consent bool) *httptest.ResponseRecorder {
-	return e.do("POST", "/"+token, map[string]any{"signature_png": png, "consent": consent})
+	return e.signAs(token, png, consent, "1")
+}
+
+func (e *env) signAs(token, png string, consent bool, dni string) *httptest.ResponseRecorder {
+	return e.do("POST", "/"+token, map[string]any{"signature_png": png, "consent": consent, "dni": dni})
 }
 
 func TestPublic_GetAndDocument(t *testing.T) {
@@ -183,6 +190,9 @@ func TestPublic_SignHappyPath(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
 	r, _ := e.s.GetSignatureRequest(bg, e.req.ID)
+	if r.SignerDNI != "1" {
+		t.Fatalf("DNI guardado: %q", r.SignerDNI)
+	}
 	if r.Status != "firmada" || r.SignerIP != "198.51.100.7" || r.SignerUserAgent != "TestBrowser/1.0" || r.FinalSHA256 == "" || r.SignedAt == nil {
 		t.Fatalf("%+v", r)
 	}
@@ -203,7 +213,7 @@ func TestPublic_SignHappyPath(t *testing.T) {
 	entries, _, _ := e.s.ListAudit(bg, store.AuditFilter{Page: 1, PerPage: 50})
 	found := false
 	for _, en := range entries {
-		if en.Action == audit.SignatureSigned && strings.Contains(string(en.Details), "198.51.100.7") && strings.Contains(string(en.Details), e.req.OriginalSHA256) {
+		if en.Action == audit.SignatureSigned && strings.Contains(string(en.Details), "198.51.100.7") && strings.Contains(string(en.Details), e.req.OriginalSHA256) && strings.Contains(string(en.Details), `"dni": "1"`) {
 			found = true
 		}
 	}
@@ -291,5 +301,48 @@ func TestPublic_RateLimited(t *testing.T) {
 	}
 	if w := e.do("GET", "/"+e.token, nil); w.Code != 429 {
 		t.Fatalf("tras el límite: %d", w.Code)
+	}
+}
+
+func TestPublic_SignRequiresTheRecipientsDNI(t *testing.T) {
+	e := newEnvDNI(t, "12345678Z")
+	good := inkPNG(t, 300, 100, true)
+	for name, dni := range map[string]string{"vacío": "", "otro": "87654321X", "espacios": "   "} {
+		if w := e.signAs(e.token, good, true, dni); w.Code != 400 || !strings.Contains(w.Body.String(), "DNI") {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body.String())
+		}
+	}
+	// Ninguno de los intentos fallidos gasta el enlace.
+	if r, _ := e.s.GetSignatureRequest(bg, e.req.ID); r.Status != "pendiente" {
+		t.Fatalf("estado tras rechazos: %s", r.Status)
+	}
+	// Se acepta escrito de otra forma: minúsculas, espacios y guiones.
+	if w := e.signAs(e.token, good, true, " 12345678-z "); w.Code != 200 {
+		t.Fatalf("DNI normalizado: %d %s", w.Code, w.Body.String())
+	}
+	if r, _ := e.s.GetSignatureRequest(bg, e.req.ID); r.SignerDNI != "12345678Z" {
+		t.Fatalf("DNI guardado normalizado: %q", r.SignerDNI)
+	}
+}
+
+func TestPublic_SignWithoutDNIInActaValidatesTheLetter(t *testing.T) {
+	e := newEnvDNI(t, "")
+	good := inkPNG(t, 300, 100, true)
+	for name, dni := range map[string]string{"letra mala": "12345678A", "corto": "1234", "NIE mal": "X1234567A", "texto": "hola"} {
+		if w := e.signAs(e.token, good, true, dni); w.Code != 400 || !strings.Contains(w.Body.String(), "DNI") {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body.String())
+		}
+	}
+	if w := e.signAs(e.token, good, true, "X1234567L"); w.Code != 200 {
+		t.Fatalf("NIE válido: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestSignatureCaption_IncludesDNI(t *testing.T) {
+	c := signatureCaption(time.Date(2026, 12, 1, 9, 5, 0, 0, time.UTC), "203.0.113.7", "abcdef0123456789ff", "12345678Z")
+	for _, want := range []string{"DNI 12345678Z", "01/12/2026 10:05", "203.0.113.7", "abcdef0123456789"} {
+		if !strings.Contains(c, want) {
+			t.Errorf("falta %q en %q", want, c)
+		}
 	}
 }

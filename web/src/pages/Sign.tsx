@@ -29,6 +29,7 @@ export default function Sign() {
   const base = `/api/sign/${encodeURIComponent(token)}`;
   const [signature, setSignature] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
+  const [dni, setDni] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<"form" | "done" | "gone">("form");
@@ -46,14 +47,14 @@ export default function Sign() {
   });
 
   async function submit() {
-    if (!signature || !consent) return;
+    if (!signature || !consent || !dni.trim()) return;
     setBusy(true);
     setError(null);
     try {
       const res = await fetch(base, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ signature_png: signature, consent: true }),
+        body: JSON.stringify({ signature_png: signature, consent: true, dni: dni.trim() }),
       });
       if (res.status === 410) { setState("gone"); return; }
       if (!res.ok) { setError(await readError(res)); return; }
@@ -104,9 +105,13 @@ export default function Sign() {
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>He leído el documento y estoy de acuerdo con su contenido</span>
           </label>
+          <label className="field">
+            <span>DNI o NIE</span>
+            <input value={dni} onChange={(e) => setDni(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="12345678Z" />
+          </label>
           <SignaturePad label="Tu firma" onChange={setSignature} />
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="btn btn-primary btn-block" disabled={busy || !consent || !signature} onClick={submit}>Firmar</button>
+          <button className="btn btn-primary btn-block" disabled={busy || !consent || !signature || !dni.trim()} onClick={submit}>Firmar</button>
         </section>
       )}
     </main>

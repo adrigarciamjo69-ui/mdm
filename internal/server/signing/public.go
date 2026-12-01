@@ -176,12 +176,23 @@ func (p *public) sign(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		SignaturePNG string `json:"signature_png"`
 		Consent      bool   `json:"consent"`
+		DNI          string `json:"dni"`
 	}
 	if !httpx.DecodeJSON(w, r, 400<<10, &body) {
 		return
 	}
 	if !body.Consent {
 		httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "Debes marcar que has leído el documento y estás de acuerdo.")
+		return
+	}
+	d, err := p.d.Store.HandoverByID(r.Context(), req.DeliveryID)
+	if err != nil {
+		p.server(w, r, err)
+		return
+	}
+	dni, why := checkDNI(body.DNI, d.RecipientDNI)
+	if why != "" {
+		httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, why)
 		return
 	}
 	sig, err := decodeSignature(body.SignaturePNG)
@@ -205,18 +216,13 @@ func (p *public) sign(w http.ResponseWriter, r *http.Request) {
 		p.server(w, r, fmt.Errorf("leer el PDF original: %v", err))
 		return
 	}
-	d, err := p.d.Store.HandoverByID(r.Context(), req.DeliveryID)
-	if err != nil {
-		p.server(w, r, err)
-		return
-	}
 	now := p.d.Now().UTC()
 	ip := httpx.ClientIP(r, p.d.TrustProxy)
 	ua := r.UserAgent()
 	if len(ua) > 300 {
 		ua = ua[:300]
 	}
-	caption := fmt.Sprintf("Firmado electrónicamente el %s · IP %s · huella %s", localTime(now).Format("02/01/2006 15:04"), ip, req.OriginalSHA256[:min(16, len(req.OriginalSHA256))])
+	caption := signatureCaption(now, ip, req.OriginalSHA256, dni)
 	final, err := Stamp(original, sig, box, caption)
 	if err != nil {
 		p.server(w, r, err)
@@ -228,7 +234,7 @@ func (p *public) sign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := "Acta-" + unsafeName.ReplaceAllString(d.Number, "_") + "-firmada.pdf"
-	_, err = p.d.Store.CompleteSignature(r.Context(), store.SignInput{ID: req.ID, Now: now, IP: ip, UserAgent: ua, SignaturePNG: sig, FinalSHA256: sha, Filename: name,
+	_, err = p.d.Store.CompleteSignature(r.Context(), store.SignInput{ID: req.ID, Now: now, IP: ip, UserAgent: ua, DNI: dni, SignaturePNG: sig, FinalSHA256: sha, Filename: name,
 		FinalFile: store.File{SHA256: sha, Size: size, OriginalName: name, ContentType: "application/pdf", UploadedAt: now}})
 	if errors.Is(err, store.ErrConflict) {
 		p.gone(w)
@@ -239,7 +245,7 @@ func (p *public) sign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.d.Audit.Log(r.Context(), audit.Entry{ActorEmail: req.RecipientEmail, Action: audit.SignatureSigned, TargetType: "delivery", TargetID: d.ID.String(), IP: ip,
-		Details: map[string]any{"number": d.Number, "email": req.RecipientEmail, "ip": ip, "user_agent": ua, "original_sha256": req.OriginalSHA256, "final_sha256": sha}})
+		Details: map[string]any{"number": d.Number, "email": req.RecipientEmail, "ip": ip, "dni": dni, "user_agent": ua, "original_sha256": req.OriginalSHA256, "final_sha256": sha}})
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"signed_at": now.Format(time.RFC3339)})
 }
 
@@ -249,4 +255,60 @@ func localTime(t time.Time) time.Time {
 		return t.In(loc)
 	}
 	return t
+}
+
+// signatureCaption es la línea de constancia que se estampa junto a la firma del receptor.
+func signatureCaption(now time.Time, ip, originalSHA, dni string) string {
+	return fmt.Sprintf("Firmado electrónicamente el %s · DNI %s · IP %s · huella %s", localTime(now).Format("02/01/2006 15:04"), dni, ip, originalSHA[:min(16, len(originalSHA))])
+}
+
+// normalizeDNI quita espacios y guiones y pasa a mayúsculas.
+func normalizeDNI(s string) string {
+	return strings.ToUpper(strings.NewReplacer(" ", "", "-", "", ".", "").Replace(s))
+}
+
+const dniLetters = "TRWAGMYFPDXBNJZSQVHLCKE"
+
+// validDNI comprueba un DNI (8 cifras y letra) o NIE (X, Y o Z, 7 cifras y letra) con su letra de control.
+func validDNI(s string) bool {
+	if len(s) != 9 {
+		return false
+	}
+	num := s[:8]
+	switch s[0] {
+	case 'X':
+		num = "0" + s[1:8]
+	case 'Y':
+		num = "1" + s[1:8]
+	case 'Z':
+		num = "2" + s[1:8]
+	}
+	n := 0
+	for _, c := range num {
+		if c < '0' || c > '9' {
+			return false
+		}
+		n = n*10 + int(c-'0')
+	}
+	return s[8] == dniLetters[n%23]
+}
+
+// checkDNI valida el DNI escrito por el receptor. Si el acta ya lleva DNI, debe
+// coincidir con él; si no, debe ser un DNI/NIE con letra de control correcta.
+// Devuelve el DNI normalizado o el motivo del rechazo.
+func checkDNI(typed, actaDNI string) (string, string) {
+	dni := normalizeDNI(typed)
+	if dni == "" {
+		return "", "Escribe tu DNI o NIE para firmar."
+	}
+	if want := normalizeDNI(actaDNI); want != "" {
+		if dni != want {
+			return "", "El DNI no coincide con el del acta. Revísalo; si es correcto, avisa a quien te entregó el material."
+		}
+		return dni, ""
+	}
+	if !validDNI(dni) {
+		return "", "El DNI o NIE no es válido. Escríbelo con su letra, por ejemplo 12345678Z."
+	}
+	return dni, ""
 }

@@ -23,6 +23,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const DNI_LABEL = /DNI o NIE/;
 const sign = (c: Element) => {
   fireEvent.pointerDown(c, { clientX: 10, clientY: 10 });
   fireEvent.pointerMove(c, { clientX: 60, clientY: 30 });
@@ -47,8 +48,9 @@ describe("Página pública de firma", () => {
     const btn = await screen.findByRole("button", { name: "Firmar" });
     expect(btn).toBeDisabled();
     await user.click(screen.getByLabelText("He leído el documento y estoy de acuerdo con su contenido"));
-    expect(btn).toBeDisabled();
     sign(container.querySelector("canvas")!);
+    expect(btn).toBeDisabled(); // falta el DNI
+    await user.type(screen.getByLabelText(DNI_LABEL), "12345678z");
     expect(btn).toBeEnabled();
   });
 
@@ -58,8 +60,9 @@ describe("Página pública de firma", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText("He leído el documento y estoy de acuerdo con su contenido"));
     sign(container.querySelector("canvas")!);
+    await user.type(screen.getByLabelText(DNI_LABEL), "12345678z");
     await user.click(screen.getByRole("button", { name: "Firmar" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ signature_png: PIXEL, consent: true }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ signature_png: PIXEL, consent: true, dni: "12345678z" }));
     expect(await screen.findByRole("heading", { name: /el acta queda firmada/i })).toBeInTheDocument();
     expect(screen.getByText(/recibirás una copia por correo/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Firmar" })).toBeNull();
@@ -78,6 +81,7 @@ describe("Página pública de firma", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText("He leído el documento y estoy de acuerdo con su contenido"));
     sign(container.querySelector("canvas")!);
+    await user.type(screen.getByLabelText(DNI_LABEL), "12345678z");
     await user.click(screen.getByRole("button", { name: "Firmar" }));
     expect(await screen.findByRole("heading", { name: "Este enlace ya no es válido" })).toBeInTheDocument();
   });
@@ -89,6 +93,7 @@ describe("Página pública de firma", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText("He leído el documento y estoy de acuerdo con su contenido"));
     sign(container.querySelector("canvas")!);
+    await user.type(screen.getByLabelText(DNI_LABEL), "12345678z");
     await user.click(screen.getByRole("button", { name: "Firmar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("La firma está en blanco");
     expect(screen.getByRole("button", { name: "Firmar" })).toBeEnabled();

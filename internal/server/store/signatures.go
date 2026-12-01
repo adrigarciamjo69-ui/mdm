@@ -34,6 +34,7 @@ type SignatureRequest struct {
 	SignedAt        *time.Time
 	SignerIP        string
 	SignerUserAgent string
+	SignerDNI       string
 }
 
 type NewSignature struct {
@@ -53,6 +54,7 @@ type SignInput struct {
 	Now          time.Time
 	IP           string
 	UserAgent    string
+	DNI          string
 	SignaturePNG []byte
 	FinalFile    File
 	FinalSHA256  string
@@ -60,12 +62,12 @@ type SignInput struct {
 }
 
 const sigCols = `r.id, r.delivery_id, r.recipient_email, r.status, r.original_sha256, r.final_sha256, r.signer_box, r.created_by,
-	COALESCE(ad.email, ''), r.created_at, r.expires_at, r.signed_at, r.signer_ip, r.signer_user_agent`
+	COALESCE(ad.email, ''), r.created_at, r.expires_at, r.signed_at, r.signer_ip, r.signer_user_agent, r.signer_dni`
 const sigFrom = ` FROM signature_requests r LEFT JOIN admins ad ON ad.id = r.created_by`
 
 func sigDest(r *SignatureRequest) []any {
 	return []any{&r.ID, &r.DeliveryID, &r.RecipientEmail, &r.Status, &r.OriginalSHA256, &r.FinalSHA256, &r.SignerBox, &r.CreatedBy,
-		&r.CreatedByEmail, &r.CreatedAt, &r.ExpiresAt, &r.SignedAt, &r.SignerIP, &r.SignerUserAgent}
+		&r.CreatedByEmail, &r.CreatedAt, &r.ExpiresAt, &r.SignedAt, &r.SignerIP, &r.SignerUserAgent, &r.SignerDNI}
 }
 
 func sigByWhere(ctx context.Context, q Querier, where string, args ...any) (SignatureRequest, error) {
@@ -188,7 +190,7 @@ func (s *Store) CompleteSignature(ctx context.Context, in SignInput) (SignatureR
 		return SignatureRequest{}, ErrConflict
 	}
 	if _, err := tx.Exec(ctx, `UPDATE signature_requests SET status = 'firmada', signed_at = $2, signer_ip = $3, signer_user_agent = $4,
-	    signature_png = $5, final_sha256 = $6 WHERE id = $1`, in.ID, in.Now, in.IP, in.UserAgent, in.SignaturePNG, in.FinalSHA256); err != nil {
+	    signature_png = $5, final_sha256 = $6, signer_dni = $7 WHERE id = $1`, in.ID, in.Now, in.IP, in.UserAgent, in.SignaturePNG, in.FinalSHA256, in.DNI); err != nil {
 		return SignatureRequest{}, err
 	}
 	if err := saveFileTx(ctx, tx, in.FinalFile); err != nil {
