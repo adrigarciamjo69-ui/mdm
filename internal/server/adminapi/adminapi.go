@@ -3,6 +3,7 @@
 package adminapi
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"mdm/internal/server/auth"
 	"mdm/internal/server/files"
 	"mdm/internal/server/httpx"
+	"mdm/internal/server/notify"
 	"mdm/internal/server/ratelimit"
 	"mdm/internal/server/secrets"
 	"mdm/internal/server/store"
@@ -44,6 +46,8 @@ type Deps struct {
 	// AuthBase y GraphBase sustituyen las direcciones de Microsoft (solo pruebas).
 	AuthBase  string
 	GraphBase string
+	// SendEmail envía un correo; vacío = notify.SendEmail (se cambia en las pruebas).
+	SendEmail func(ctx context.Context, cfg notify.SMTP, to []string, m notify.Message) error
 }
 
 type api struct {

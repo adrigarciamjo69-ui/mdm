@@ -134,6 +134,11 @@ func (s *Store) LatestSignatureRequest(ctx context.Context, deliveryID uuid.UUID
 	return sigByWhere(ctx, s.pool, `r.delivery_id = $1 ORDER BY r.created_at DESC, r.id LIMIT 1`, deliveryID)
 }
 
+// SignatureRequestByID devuelve una petición de un acta (ErrNotFound si no es de ella).
+func (s *Store) SignatureRequestByID(ctx context.Context, deliveryID, id uuid.UUID) (SignatureRequest, error) {
+	return sigByWhere(ctx, s.pool, `r.id = $1 AND r.delivery_id = $2`, id, deliveryID)
+}
+
 func (s *Store) SignatureByTokenHash(ctx context.Context, hash string) (SignatureRequest, error) {
 	return sigByWhere(ctx, s.pool, `r.token_hash = $1`, hash)
 }

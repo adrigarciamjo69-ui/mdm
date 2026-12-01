@@ -64,7 +64,7 @@ func newSig(t *testing.T, s *store.Store, a acta, token string) store.SignatureR
 	r, err := s.CreateSignatureRequest(ctx, store.NewSignature{
 		DeliveryID: a.id, Email: "ana@ejemplo.es", TokenHash: token, OriginalSHA256: "orig-" + token,
 		OriginalFile: store.File{SHA256: "orig-" + token, Size: 10, OriginalName: "acta.pdf", ContentType: "application/pdf", UploadedAt: time.Now()},
-		Box: json.RawMessage(sigBox), CreatedBy: a.admin.ID, Now: time.Now(), TTL: 7 * 24 * time.Hour})
+		Box:          json.RawMessage(sigBox), CreatedBy: a.admin.ID, Now: time.Now(), TTL: 7 * 24 * time.Hour})
 	if err != nil {
 		t.Fatalf("crear petición: %v", err)
 	}

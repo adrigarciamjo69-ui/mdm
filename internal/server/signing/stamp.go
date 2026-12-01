@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image/png"
 	"strconv"
+	"time"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
@@ -86,3 +87,6 @@ func Stamp(pdf, sigPNG []byte, box Box, caption string) ([]byte, error) {
 	}
 	return out.Bytes(), nil
 }
+
+// RequestTTL es lo que dura el enlace de firma.
+const RequestTTL = 7 * 24 * time.Hour

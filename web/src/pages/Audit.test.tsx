@@ -71,7 +71,8 @@ describe("auditLabel", () => {
   it("traduce cada acción conocida y deja tal cual las desconocidas", () => {
     for (const a of ["login.ok", "login.failed", "logout", "totp.enrolled", "admin.created", "admin.updated", "token.created",
       "token.revoked", "token.deleted", "device.enrolled", "device.reenrolled", "device.updated", "device.revoked", "device.deleted",
-      "group.created", "group.updated", "group.deleted", "devices.exported"]) {
+      "group.created", "group.updated", "group.deleted", "devices.exported",
+      "signature.requested", "signature.signed", "signature.cancelled", "signature.expired"]) {
       expect(auditLabel(a)).not.toBe(a);
     }
     expect(auditLabel("device.revoked")).toBe("Revocó un dispositivo");

@@ -114,6 +114,10 @@ const (
 	DeliveryDeleted       = "delivery.deleted"
 	DeliveryConfirmed     = "delivery.confirmed"
 	DeliveryCancelled     = "delivery.cancelled"
+	SignatureRequested    = "signature.requested"
+	SignatureSigned       = "signature.signed"
+	SignatureCancelled    = "signature.cancelled"
+	SignatureExpired      = "signature.expired"
 	DeliverySettingsSaved = "delivery.settings_updated"
 )
 
@@ -135,6 +139,7 @@ var Actions = []string{LoginOK, LoginFailed, Logout, TOTPEnrolled, AdminCreated,
 	CategoryCreated, CategoryUpdated, CategoryDeleted, DirectoryConfigured, DirectorySynced, DirectoryUserUpdated,
 	LicenseCreated, LicenseUpdated, LicenseDeleted, LicenseKeyViewed, LicenseAssigned, LicenseUnassigned,
 	DeliveryCreated, DeliveryUpdated, DeliveryDeleted, DeliveryConfirmed, DeliveryCancelled, DeliverySettingsSaved,
+	SignatureRequested, SignatureSigned, SignatureCancelled, SignatureExpired,
 }
 
 type Entry struct {
