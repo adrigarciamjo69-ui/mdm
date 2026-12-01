@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	_ "time/tzdata" // la constancia usa la hora de Madrid aunque la imagen no traiga zonas horarias
 
 	"github.com/go-chi/chi/v5"
 

@@ -130,6 +130,7 @@ func serve() error {
 	}
 	autoEngine := automations.New(automations.Deps{Store: s, Secrets: box, Now: time.Now, Location: location, Log: slog.Default()})
 	app.RegisterAlertJobs(runner, alertEngine, deliverer, autoEngine.OnEvent)
+	app.RegisterSignatureJobs(runner, s, deliverer, files.New(cfg.FilesDir, 1<<30), time.Now)
 	app.RegisterAutomationJobs(runner, autoEngine, s, time.Now)
 	app.RegisterMetricsJobs(runner, &metrics.Snapshotter{Store: s, Now: time.Now, Location: location, CheckinIntervalS: protocol.DefaultCheckinIntervalS})
 	app.RegisterReportJobs(runner, &reports.Scheduler{Store: s, Now: time.Now, Location: location, PublicURL: cfg.PublicURL, Log: slog.Default()})

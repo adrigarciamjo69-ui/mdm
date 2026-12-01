@@ -10,6 +10,7 @@ import (
 
 	"mdm/internal/server/alerts"
 	"mdm/internal/server/androidsvc"
+	"mdm/internal/server/audit"
 	"mdm/internal/server/automations"
 	"mdm/internal/server/compliance"
 	"mdm/internal/server/directory"
@@ -18,6 +19,7 @@ import (
 	"mdm/internal/server/metrics"
 	"mdm/internal/server/notify"
 	"mdm/internal/server/reports"
+	"mdm/internal/server/signing"
 	"mdm/internal/server/store"
 )
 
@@ -218,4 +220,31 @@ func RegisterMetricsJobs(r *jobs.Runner, sn *metrics.Snapshotter) {
 		return err
 	})
 	r.Every("metrics.snapshot", 15*time.Minute)
+}
+
+// ExpireSignatures marca como caducadas las peticiones de firma vencidas y lo deja en la auditoría.
+func ExpireSignatures(ctx context.Context, s *store.Store, a *audit.Logger, now time.Time) {
+	expired, err := s.ExpireSignatureRequests(ctx, now)
+	if err != nil {
+		slog.Error("firma: caducar peticiones", "err", err)
+		return
+	}
+	for _, r := range expired {
+		details := map[string]any{"email": r.RecipientEmail}
+		if d, err := s.HandoverByID(ctx, r.DeliveryID); err == nil {
+			details["number"] = d.Number
+		}
+		a.Log(ctx, audit.Entry{Action: audit.SignatureExpired, TargetType: "delivery", TargetID: r.DeliveryID.String(), Details: details})
+	}
+}
+
+// RegisterSignatureJobs registra la caducidad horaria de las peticiones de firma
+// y el envío de la copia del acta firmada.
+func RegisterSignatureJobs(r *jobs.Runner, s *store.Store, deliverer *notify.Deliverer, fs *files.Store, now func() time.Time) {
+	r.Handle("signature.expire", func(ctx context.Context, _ json.RawMessage) error {
+		ExpireSignatures(ctx, s, audit.New(s).WithClock(now), now())
+		return nil
+	})
+	r.Every("signature.expire", time.Hour)
+	r.Handle("signature.copy", signing.CopyHandler(s, deliverer, fs))
 }

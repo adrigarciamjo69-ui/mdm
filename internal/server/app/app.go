@@ -20,6 +20,7 @@ import (
 	"mdm/internal/server/httpx"
 	"mdm/internal/server/ratelimit"
 	"mdm/internal/server/secrets"
+	"mdm/internal/server/signing"
 	"mdm/internal/server/store"
 )
 
@@ -28,6 +29,9 @@ const (
 	loginWindow    = 15 * time.Minute
 	enrollAttempts = 10
 	enrollWindow   = time.Minute
+	// signAttempts: peticiones por IP a la página pública de firma en signWindow.
+	signAttempts = 60
+	signWindow   = 10 * time.Minute
 
 	consoleCSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
 )
@@ -69,6 +73,9 @@ func NewHandler(cfg Config, s *store.Store, static fs.FS, now func() time.Time) 
 		Files:         fileStore,
 	})
 
+	sign := signing.NewPublic(signing.PublicDeps{Store: s, Files: fileStore, Audit: auditLog, Now: now, TrustProxy: cfg.TrustProxy,
+		Limiter: ratelimit.New(signAttempts, signWindow, now)})
+
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(securityHeaders)
@@ -82,6 +89,7 @@ func NewHandler(cfg Config, s *store.Store, static fs.FS, now func() time.Time) 
 	})
 	r.With(health.guard).Mount("/api/v1", admin)
 	r.With(health.guard).Mount("/agent/v1", agent)
+	r.With(health.guard).Mount("/api/sign", sign)
 	// Cualquier otra ruta bajo /api o /agent es un error de la API, no la consola.
 	apiNotFound := func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound, "Esta ruta no existe.")
