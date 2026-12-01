@@ -1,7 +1,9 @@
 package adminapi
 
 import (
+	"context"
 	"io"
+	"mdm/internal/server/notify"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -100,5 +102,92 @@ func TestChannels_TestReportsFailure(t *testing.T) {
 	resp := admin.do("POST", "/channels/"+ch.ID+"/test", nil)
 	if resp.StatusCode != 502 || !strings.Contains(bodyString(resp), "500") {
 		t.Fatalf("la prueba explica el fallo: %d", resp.StatusCode)
+	}
+}
+
+func TestEmailConfig_MicrosoftGraphMode(t *testing.T) {
+	a := newTestAPI(t)
+	admin := a.loginAs(auth.RoleAdmin)
+	graph := map[string]any{"mode": "graph", "tenant_id": "c841fa0a-a2c5-4716-8022-af0d2f249548", "client_id": "4e6a1989-180b-433e-807a-0dc55b45dc58",
+		"client_secret": "secreto-azure", "from_address": "noreply@electrans.es", "from_name": "MDM"}
+
+	// Faltan datos: se explica cuáles.
+	for _, k := range []string{"tenant_id", "client_id", "client_secret", "from_address"} {
+		bad := map[string]any{}
+		for kk, v := range graph {
+			bad[kk] = v
+		}
+		bad[k] = ""
+		wantError(t, admin.do("PUT", "/integrations/email", bad), 400, "invalid_request")
+	}
+	wantError(t, admin.do("PUT", "/integrations/email", map[string]any{"mode": "pigeon"}), 400, "invalid_request")
+
+	resp := admin.do("PUT", "/integrations/email", graph)
+	wantStatus(t, resp, 200)
+	out := bodyString(resp)
+	if strings.Contains(out, "secreto-azure") {
+		t.Fatal("el client secret no se devuelve")
+	}
+	for _, want := range []string{`"mode":"graph"`, `"tenant_id":"c841fa0a-a2c5-4716-8022-af0d2f249548"`, `"has_client_secret":true`, `"from_address":"noreply@electrans.es"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("falta %s en %s", want, out)
+		}
+	}
+	var stored string
+	_ = a.store.Pool().QueryRow(ctx, `SELECT client_secret FROM smtp_config`).Scan(&stored)
+	if !strings.HasPrefix(stored, "v1:") {
+		t.Fatalf("el client secret debe ir cifrado: %q", stored)
+	}
+
+	// El marcador conserva el secreto guardado.
+	graph["client_secret"] = "********"
+	graph["from_name"] = "Otro"
+	wantStatus(t, admin.do("PUT", "/integrations/email", graph), 200)
+	var again string
+	_ = a.store.Pool().QueryRow(ctx, `SELECT client_secret FROM smtp_config`).Scan(&again)
+	if again != stored {
+		t.Fatal("el marcador conserva el client secret")
+	}
+	if a.findAudit("email.configured") == nil {
+		t.Fatal("falta la auditoría")
+	}
+}
+
+func TestEmailConfig_SwitchingModeKeepsTheOtherSettings(t *testing.T) {
+	a := newTestAPI(t)
+	admin := a.loginAs(auth.RoleAdmin)
+	wantStatus(t, admin.do("PUT", "/integrations/email", map[string]any{"host": "smtp.ejemplo.es", "port": 587, "security": "starttls",
+		"username": "mdm", "password": "clave-smtp", "from_address": "mdm@ejemplo.es"}), 200)
+	wantStatus(t, admin.do("PUT", "/integrations/email", map[string]any{"mode": "graph", "tenant_id": "t.onmicrosoft.com", "client_id": "cid",
+		"client_secret": "s", "from_address": "noreply@ejemplo.es"}), 200)
+	out := bodyString(admin.do("GET", "/integrations/email", nil))
+	for _, want := range []string{`"mode":"graph"`, `"host":"smtp.ejemplo.es"`, `"has_password":true`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("tras pasar a Graph falta %s en %s", want, out)
+		}
+	}
+	// Y de vuelta a SMTP no se pierden los datos de Graph.
+	wantStatus(t, admin.do("PUT", "/integrations/email", map[string]any{"mode": "smtp", "host": "smtp.ejemplo.es", "port": 587, "security": "starttls",
+		"password": "********", "from_address": "mdm@ejemplo.es"}), 200)
+	out = bodyString(admin.do("GET", "/integrations/email", nil))
+	for _, want := range []string{`"mode":"smtp"`, `"tenant_id":"t.onmicrosoft.com"`, `"has_client_secret":true`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("tras volver a SMTP falta %s en %s", want, out)
+		}
+	}
+}
+
+func TestEmailConfig_TestMailUsesGraphConfig(t *testing.T) {
+	a := newTestAPI(t)
+	var got notify.SMTP
+	a.rebuild(func(d *Deps) {
+		d.SendEmail = func(_ context.Context, cfg notify.SMTP, _ []string, _ notify.Message) error { got = cfg; return nil }
+	})
+	admin := a.loginAs(auth.RoleAdmin)
+	wantStatus(t, admin.do("PUT", "/integrations/email", map[string]any{"mode": "graph", "tenant_id": "tid", "client_id": "cid",
+		"client_secret": "el-secreto", "from_address": "noreply@ejemplo.es"}), 200)
+	wantStatus(t, admin.do("POST", "/integrations/email/test", map[string]any{"to": "yo@ejemplo.es"}), 204)
+	if got.Mode != "graph" || got.TenantID != "tid" || got.ClientID != "cid" || got.ClientSecret != "el-secreto" || got.From != "noreply@ejemplo.es" {
+		t.Fatalf("configuración enviada al servicio de correo: %+v", got)
 	}
 }

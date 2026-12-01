@@ -54,6 +54,9 @@ type SMTP struct {
 	Password string
 	From     string
 	FromName string
+	// Mode es "smtp" (por defecto) o "graph" (Microsoft 365 con OAuth).
+	Mode                             string
+	TenantID, ClientID, ClientSecret string
 }
 
 const smtpTimeout = 30 * time.Second
@@ -111,7 +114,7 @@ func build(cfg SMTP, to []string, m Message) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// SendEmail envía el mensaje con el servidor SMTP configurado.
+// SendEmail envía el mensaje con el servidor SMTP o con Microsoft Graph, según cfg.Mode.
 func SendEmail(ctx context.Context, cfg SMTP, to []string, m Message) error {
 	if len(to) == 0 {
 		return errors.New("no hay destinatarios")
@@ -120,6 +123,9 @@ func SendEmail(ctx context.Context, cfg SMTP, to []string, m Message) error {
 		if err := clean(a); err != nil {
 			return err
 		}
+	}
+	if cfg.Mode == "graph" {
+		return sendGraph(ctx, cfg, to, m)
 	}
 	body, err := build(cfg, to, m)
 	if err != nil {

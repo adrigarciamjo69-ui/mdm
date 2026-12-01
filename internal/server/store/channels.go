@@ -10,25 +10,40 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// SMTPConfig es la configuración del correo: SMTP o Microsoft 365 (Graph).
+// Los campos de la modalidad que no está activa se conservan.
 type SMTPConfig struct {
+	Mode                                                            string // "smtp" o "graph"
 	Host, Security, Username, SealedPassword, FromAddress, FromName string
 	Port                                                            int
+	TenantID, ClientID, SealedClientSecret                          string
 }
 
 func (s *Store) SMTPConfig(ctx context.Context) (SMTPConfig, error) {
 	var c SMTPConfig
-	err := s.pool.QueryRow(ctx, `SELECT host, port, security, username, password, from_address, from_name FROM smtp_config`).
-		Scan(&c.Host, &c.Port, &c.Security, &c.Username, &c.SealedPassword, &c.FromAddress, &c.FromName)
+	err := s.pool.QueryRow(ctx, `SELECT mode, host, port, security, username, password, from_address, from_name, tenant_id, client_id, client_secret FROM smtp_config`).
+		Scan(&c.Mode, &c.Host, &c.Port, &c.Security, &c.Username, &c.SealedPassword, &c.FromAddress, &c.FromName, &c.TenantID, &c.ClientID, &c.SealedClientSecret)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, ErrNotFound
 	}
 	return c, err
 }
 
+// SaveSMTPConfig guarda la modalidad activa y los datos de esa modalidad; los
+// de la otra no se tocan (en una instalación nueva quedan con valores neutros).
 func (s *Store) SaveSMTPConfig(ctx context.Context, c SMTPConfig) error {
+	if c.Mode == "graph" {
+		_, err := s.pool.Exec(ctx,
+			`INSERT INTO smtp_config (mode, host, port, security, from_address, from_name, tenant_id, client_id, client_secret, updated_at)
+			 VALUES ('graph', 'graph.microsoft.com', 443, 'tls', $1, $2, $3, $4, $5, now())
+			 ON CONFLICT (id) DO UPDATE SET mode = 'graph', from_address = EXCLUDED.from_address, from_name = EXCLUDED.from_name,
+			     tenant_id = EXCLUDED.tenant_id, client_id = EXCLUDED.client_id, client_secret = EXCLUDED.client_secret, updated_at = now()`,
+			c.FromAddress, c.FromName, c.TenantID, c.ClientID, c.SealedClientSecret)
+		return err
+	}
 	_, err := s.pool.Exec(ctx,
-		`INSERT INTO smtp_config (host, port, security, username, password, from_address, from_name, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, now())
-		 ON CONFLICT (id) DO UPDATE SET host = EXCLUDED.host, port = EXCLUDED.port, security = EXCLUDED.security, username = EXCLUDED.username,
+		`INSERT INTO smtp_config (mode, host, port, security, username, password, from_address, from_name, updated_at) VALUES ('smtp', $1, $2, $3, $4, $5, $6, $7, now())
+		 ON CONFLICT (id) DO UPDATE SET mode = 'smtp', host = EXCLUDED.host, port = EXCLUDED.port, security = EXCLUDED.security, username = EXCLUDED.username,
 		     password = EXCLUDED.password, from_address = EXCLUDED.from_address, from_name = EXCLUDED.from_name, updated_at = now()`,
 		c.Host, c.Port, c.Security, c.Username, c.SealedPassword, c.FromAddress, c.FromName)
 	return err

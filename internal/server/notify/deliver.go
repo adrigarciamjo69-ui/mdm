@@ -68,7 +68,16 @@ func (d *Deliverer) SMTP(ctx context.Context) (SMTP, error) {
 		}
 		pass = string(b)
 	}
-	return SMTP{Host: c.Host, Port: c.Port, Security: c.Security, Username: c.Username, Password: pass, From: c.FromAddress, FromName: c.FromName}, nil
+	out := SMTP{Mode: c.Mode, Host: c.Host, Port: c.Port, Security: c.Security, Username: c.Username, Password: pass, From: c.FromAddress, FromName: c.FromName,
+		TenantID: c.TenantID, ClientID: c.ClientID}
+	if c.Mode == "graph" && c.SealedClientSecret != "" {
+		b, err := d.Secrets.Open(c.SealedClientSecret)
+		if err != nil {
+			return SMTP{}, fmt.Errorf("no se puede descifrar el client secret de Microsoft 365: %w", err)
+		}
+		out.ClientSecret = string(b)
+	}
+	return out, nil
 }
 
 // Handle procesa una entrega (un intento).

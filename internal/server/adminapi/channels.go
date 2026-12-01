@@ -36,21 +36,37 @@ func (a *api) getEmailConfig(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"configured": true, "host": c.Host, "port": c.Port, "security": c.Security,
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"configured": true, "mode": c.Mode, "tenant_id": c.TenantID, "client_id": c.ClientID,
+		"has_client_secret": c.SealedClientSecret != "", "host": c.Host, "port": c.Port, "security": c.Security,
 		"username": c.Username, "has_password": c.SealedPassword != "", "from_address": c.FromAddress, "from_name": c.FromName})
 }
 
 func (a *api) putEmailConfig(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Host        string `json:"host"`
-		Port        int    `json:"port"`
-		Security    string `json:"security"`
-		Username    string `json:"username"`
-		Password    string `json:"password"`
-		FromAddress string `json:"from_address"`
-		FromName    string `json:"from_name"`
+		Mode         string `json:"mode"`
+		TenantID     string `json:"tenant_id"`
+		ClientID     string `json:"client_id"`
+		ClientSecret string `json:"client_secret"`
+		Host         string `json:"host"`
+		Port         int    `json:"port"`
+		Security     string `json:"security"`
+		Username     string `json:"username"`
+		Password     string `json:"password"`
+		FromAddress  string `json:"from_address"`
+		FromName     string `json:"from_name"`
 	}
 	if !httpx.DecodeJSON(w, r, maxBody, &in) {
+		return
+	}
+	if in.Mode == "" {
+		in.Mode = "smtp"
+	}
+	if in.Mode == "graph" {
+		a.putGraphConfig(w, r, in.TenantID, in.ClientID, in.ClientSecret, in.FromAddress, in.FromName)
+		return
+	}
+	if in.Mode != "smtp" {
+		badRequest(w, "La modalidad de correo debe ser smtp o graph.")
 		return
 	}
 	in.Host = strings.TrimSpace(in.Host)
@@ -83,7 +99,7 @@ func (a *api) putEmailConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := a.d.Store.SaveSMTPConfig(r.Context(), store.SMTPConfig{Host: in.Host, Port: in.Port, Security: in.Security, Username: strings.TrimSpace(in.Username),
+	if err := a.d.Store.SaveSMTPConfig(r.Context(), store.SMTPConfig{Mode: "smtp", Host: in.Host, Port: in.Port, Security: in.Security, Username: strings.TrimSpace(in.Username),
 		SealedPassword: sealed, FromAddress: in.FromAddress, FromName: strings.TrimSpace(in.FromName)}); err != nil {
 		a.serverError(w, r, err)
 		return
@@ -91,6 +107,51 @@ func (a *api) putEmailConfig(w http.ResponseWriter, r *http.Request) {
 	admin := adminFrom(r.Context())
 	a.d.Audit.Log(r.Context(), audit.Entry{Actor: &admin, Action: audit.EmailConfigured, TargetType: "integration", TargetID: "email",
 		Details: map[string]any{"host": in.Host, "port": in.Port, "security": in.Security}, IP: a.ip(r)})
+	a.getEmailConfig(w, r)
+}
+
+// putGraphConfig guarda el correo por Microsoft 365 (Graph con OAuth).
+func (a *api) putGraphConfig(w http.ResponseWriter, r *http.Request, tenant, client, secret, from, fromName string) {
+	tenant, client = strings.TrimSpace(tenant), strings.TrimSpace(client)
+	bad := func(s string) bool { return s == "" || strings.ContainsAny(s, " /\\\r\n") }
+	switch {
+	case bad(tenant):
+		badRequest(w, "Indica el Tenant ID (Directory ID) de Azure AD.")
+		return
+	case bad(client):
+		badRequest(w, "Indica el Client ID (Application ID) de la app registrada.")
+		return
+	case !validEmail(from):
+		badRequest(w, "El remitente debe ser la dirección de un buzón válido del tenant.")
+		return
+	case strings.ContainsAny(fromName, "\r\n"):
+		badRequest(w, "El nombre del remitente no puede tener saltos de línea.")
+		return
+	}
+	prev, perr := a.d.Store.SMTPConfig(r.Context())
+	sealed := ""
+	switch {
+	case secret == secretMask && perr == nil:
+		sealed = prev.SealedClientSecret
+	case secret != "" && secret != secretMask:
+		var err error
+		if sealed, err = a.d.Secrets.Seal([]byte(secret)); err != nil {
+			a.serverError(w, r, err)
+			return
+		}
+	}
+	if sealed == "" {
+		badRequest(w, "Indica el Client Secret (el valor del secreto creado en Certificates & secrets).")
+		return
+	}
+	if err := a.d.Store.SaveSMTPConfig(r.Context(), store.SMTPConfig{Mode: "graph", TenantID: tenant, ClientID: client, SealedClientSecret: sealed,
+		FromAddress: from, FromName: strings.TrimSpace(fromName)}); err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	admin := adminFrom(r.Context())
+	a.d.Audit.Log(r.Context(), audit.Entry{Actor: &admin, Action: audit.EmailConfigured, TargetType: "integration", TargetID: "email",
+		Details: map[string]any{"mode": "graph", "tenant_id": tenant, "client_id": client}, IP: a.ip(r)})
 	a.getEmailConfig(w, r)
 }
 
@@ -108,7 +169,7 @@ func (a *api) testEmail(w http.ResponseWriter, r *http.Request) {
 	d := a.deliverer()
 	cfg, err := d.SMTP(r.Context())
 	if err == nil {
-		err = notify.SendEmail(r.Context(), cfg, []string{in.To}, notify.Message{Subject: "Prueba del MDM",
+		err = a.sendEmail(r.Context(), cfg, []string{in.To}, notify.Message{Subject: "Prueba del MDM",
 			Text: "Este es un correo de prueba del MDM. Si lo recibes, el correo está bien configurado.",
 			HTML: "<p>Este es un correo de prueba del MDM. Si lo recibes, el correo está bien configurado.</p>"})
 	}

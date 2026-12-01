@@ -5,6 +5,7 @@
 En **Avisos** (menú lateral, solo administradores):
 
 - **Correo (SMTP).** Servidor, puerto y seguridad (STARTTLS en el 587, TLS en el 465 o sin cifrar solo en la red interna), usuario, contraseña y remitente. La contraseña se guarda cifrada con `MDM_SECRET_KEY` y no se vuelve a mostrar. Con **Enviar prueba** compruebas la configuración en el momento.
+- **Correo (Microsoft 365, OAuth).** Alternativa a SMTP para tenants con SMTP AUTH deshabilitado. Usa Microsoft Graph con *client credentials*: registra una app en Azure AD (App registrations), añade el permiso de aplicación **Microsoft Graph › Mail.Send** y concede el consentimiento de administrador; crea un *client secret* y copia el *Directory (tenant) ID* y el *Application (client) ID*. Como remitente usa un buzón real del tenant con licencia Exchange Online. El client secret se guarda cifrado con `MDM_SECRET_KEY`. Los adjuntos (por ejemplo, el acta firmada) están limitados a 3 MB en esta modalidad. Al cambiar de modalidad se conservan los datos de la otra.
 - **Canales.** Un canal es un destino al que se puede avisar:
   - **Correo:** una lista de direcciones.
   - **Webhook:** una dirección https a la que el servidor envía un JSON firmado (Teams, Slack u otro sistema; ver [webhooks](webhooks.md)). Al crearlo se muestra **una sola vez** su secreto de firma.

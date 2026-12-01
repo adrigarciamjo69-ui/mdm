@@ -4,24 +4,33 @@ import { api, ApiError } from "../api/client";
 import ConfirmDialog from "../components/ConfirmDialog";
 import type { Channel } from "./AlertRules";
 
-interface EmailConfig { configured: boolean; host?: string; port?: number; security?: string; username?: string; has_password?: boolean; from_address?: string; from_name?: string }
+interface EmailConfig { configured: boolean; mode?: "smtp" | "graph"; tenant_id?: string; client_id?: string; has_client_secret?: boolean; host?: string; port?: number; security?: string; username?: string; has_password?: boolean; from_address?: string; from_name?: string }
 
 function EmailForm() {
   const queryClient = useQueryClient();
   const cfg = useQuery({ queryKey: ["email-config"], queryFn: () => api<EmailConfig>("GET", "/integrations/email") });
+  const [mode, setMode] = useState<"smtp" | "graph">("smtp");
   const [f, setF] = useState({ host: "", port: 587, security: "starttls", username: "", password: "", from_address: "", from_name: "MDM" });
+  const [g, setG] = useState({ tenant_id: "", client_id: "", client_secret: "", from_address: "", from_name: "MDM" });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [testTo, setTestTo] = useState("");
   useEffect(() => {
     const c = cfg.data;
-    if (c?.configured) setF({ host: c.host!, port: c.port!, security: c.security!, username: c.username ?? "", password: c.has_password ? "********" : "",
-      from_address: c.from_address!, from_name: c.from_name ?? "" });
+    if (!c?.configured) return;
+    const graph = c.mode === "graph";
+    setMode(graph ? "graph" : "smtp");
+    // Con Graph activo, host/puerto siguen siendo los de SMTP que hubiera antes; el remitente es el del modo activo.
+    setF({ host: graph && c.host === "graph.microsoft.com" ? "" : c.host ?? "", port: graph && c.host === "graph.microsoft.com" ? 587 : c.port ?? 587,
+      security: graph && c.host === "graph.microsoft.com" ? "starttls" : c.security ?? "starttls", username: c.username ?? "",
+      password: c.has_password ? "********" : "", from_address: graph ? "" : c.from_address ?? "", from_name: graph ? "MDM" : c.from_name ?? "" });
+    setG({ tenant_id: c.tenant_id ?? "", client_id: c.client_id ?? "", client_secret: c.has_client_secret ? "********" : "",
+      from_address: graph ? c.from_address ?? "" : "", from_name: graph ? c.from_name ?? "" : "MDM" });
   }, [cfg.data]);
   async function save(e: FormEvent) {
     e.preventDefault();
     setMsg(null);
     try {
-      await api("PUT", "/integrations/email", f);
+      await api("PUT", "/integrations/email", mode === "graph" ? { mode, ...g } : { mode, ...f });
       void queryClient.invalidateQueries({ queryKey: ["email-config"] });
       setMsg({ ok: true, text: "Configuración guardada." });
     } catch (err) {
@@ -39,20 +48,54 @@ function EmailForm() {
   }
   return (
     <form className="panel" onSubmit={save} noValidate>
-      <h2>Correo (SMTP)</h2>
-      <div className="edit-grid">
-        <label className="field"><span>Servidor</span><input value={f.host} onChange={(e) => setF({ ...f, host: e.target.value })} placeholder="smtp.office365.com" /></label>
-        <label className="field"><span>Puerto</span><input type="number" value={f.port} onChange={(e) => setF({ ...f, port: Number(e.target.value) })} /></label>
-        <label className="field"><span>Seguridad</span>
-          <select value={f.security} onChange={(e) => setF({ ...f, security: e.target.value })}>
-            <option value="starttls">STARTTLS (puerto 587)</option><option value="tls">TLS (puerto 465)</option><option value="none">Sin cifrar (solo red interna)</option>
-          </select></label>
-        <label className="field"><span>Usuario <span className="hint">opcional</span></span><input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoComplete="off" /></label>
-        <label className="field"><span>Contraseña</span><input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })}
-          onFocus={() => { if (f.password === "********") setF({ ...f, password: "" }); }} autoComplete="new-password" /></label>
-        <label className="field"><span>Remitente</span><input value={f.from_address} onChange={(e) => setF({ ...f, from_address: e.target.value })} placeholder="mdm@empresa.es" /></label>
-        <label className="field"><span>Nombre del remitente</span><input value={f.from_name} onChange={(e) => setF({ ...f, from_name: e.target.value })} /></label>
+      <h2>Correo</h2>
+      <div className="mode-choice" role="radiogroup" aria-label="Modalidad de correo">
+        <label className={mode === "smtp" ? "mode-card on" : "mode-card"}>
+          <input type="radio" name="mail-mode" checked={mode === "smtp"} onChange={() => setMode("smtp")} />
+          <strong>SMTP estándar</strong><span className="hint">Gmail, Postfix, SendGrid, servidor propio… con usuario y contraseña.</span>
+        </label>
+        <label className={mode === "graph" ? "mode-card on" : "mode-card"}>
+          <input type="radio" name="mail-mode" checked={mode === "graph"} onChange={() => setMode("graph")} />
+          <strong>Microsoft 365 (OAuth)</strong><span className="hint">Microsoft Graph con client credentials. Recomendado si SMTP AUTH está deshabilitado en tu tenant.</span>
+        </label>
       </div>
+      {mode === "smtp" ? (
+        <div className="edit-grid">
+          <label className="field"><span>Servidor</span><input value={f.host} onChange={(e) => setF({ ...f, host: e.target.value })} placeholder="smtp.office365.com" /></label>
+          <label className="field"><span>Puerto</span><input type="number" value={f.port} onChange={(e) => setF({ ...f, port: Number(e.target.value) })} /></label>
+          <label className="field"><span>Seguridad</span>
+            <select value={f.security} onChange={(e) => setF({ ...f, security: e.target.value })}>
+              <option value="starttls">STARTTLS (puerto 587)</option><option value="tls">TLS (puerto 465)</option><option value="none">Sin cifrar (solo red interna)</option>
+            </select></label>
+          <label className="field"><span>Usuario <span className="hint">opcional</span></span><input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoComplete="off" /></label>
+          <label className="field"><span>Contraseña</span><input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })}
+            onFocus={() => { if (f.password === "********") setF({ ...f, password: "" }); }} autoComplete="new-password" /></label>
+          <label className="field"><span>Remitente</span><input value={f.from_address} onChange={(e) => setF({ ...f, from_address: e.target.value })} placeholder="mdm@empresa.es" /></label>
+          <label className="field"><span>Nombre del remitente</span><input value={f.from_name} onChange={(e) => setF({ ...f, from_name: e.target.value })} /></label>
+        </div>
+      ) : (
+        <>
+          <div className="sig-notice">
+            <strong>Cómo registrar la app en Azure AD</strong>
+            <ol>
+              <li>En portal.azure.com › Azure Active Directory › App registrations › New registration.</li>
+              <li>En API permissions añade Microsoft Graph › Application permissions › <b>Mail.Send</b> y pulsa <b>Grant admin consent</b>.</li>
+              <li>En Certificates &amp; secrets crea un Client secret y copia su <i>value</i>.</li>
+              <li>Copia el <b>Directory (tenant) ID</b> y el <b>Application (client) ID</b> de la pestaña Overview.</li>
+              <li>Como remitente usa un buzón real del tenant (cuenta de servicio o shared mailbox con licencia).</li>
+            </ol>
+          </div>
+          <div className="edit-grid">
+            <label className="field"><span>Tenant ID (Directory ID)</span><input value={g.tenant_id} onChange={(e) => setG({ ...g, tenant_id: e.target.value })} autoComplete="off" /></label>
+            <label className="field"><span>Client ID (Application ID)</span><input value={g.client_id} onChange={(e) => setG({ ...g, client_id: e.target.value })} autoComplete="off" /></label>
+            <label className="field"><span>Client secret</span><input type="password" value={g.client_secret} onChange={(e) => setG({ ...g, client_secret: e.target.value })}
+              onFocus={() => { if (g.client_secret === "********") setG({ ...g, client_secret: "" }); }} autoComplete="new-password" /></label>
+            <label className="field"><span>Remitente (buzón)</span><input value={g.from_address} onChange={(e) => setG({ ...g, from_address: e.target.value })} placeholder="noreply@empresa.es" />
+              <span className="hint">Debe ser un buzón existente en tu tenant con licencia Exchange Online.</span></label>
+            <label className="field"><span>Nombre del remitente</span><input value={g.from_name} onChange={(e) => setG({ ...g, from_name: e.target.value })} /></label>
+          </div>
+        </>
+      )}
       <button className="btn btn-primary">Guardar correo</button>
       {cfg.data?.configured && (
         <div className="inline-form" style={{ marginTop: "1rem" }}>
